@@ -1,0 +1,85 @@
+<Window x:Class="ScreenTranslator.UI.TranslationOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        KeyDown="OnWindowKeyDown">
+
+    <!-- Полностью прозрачное окно без краёв, рамок и шапок -->
+    <Grid Background="Transparent">
+        <!-- Контейнер обрезки строго по выделенной области, чтобы при скролле строки аккуратно уезжали за край -->
+        <Grid x:Name="BlocksClipHost"
+              Background="Transparent"
+              ClipToBounds="True"
+              HorizontalAlignment="Left"
+              VerticalAlignment="Top">
+            <!-- Слой с наложенными блоками перевода точно по координатам исходного текста -->
+            <Canvas x:Name="BlocksCanvas" Background="Transparent" ClipToBounds="False"/>
+        </Grid>
+
+        <!-- Единственный видимый элемент управления в правом верхнем углу: полупрозрачный крестик -->
+        <StackPanel x:Name="CornerControls"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,2,2,0"
+                    Background="Transparent"
+                    MouseEnter="OnCornerMouseEnter"
+                    MouseLeave="OnCornerMouseLeave">
+
+            <!-- Перламутровый крестик -->
+            <Button x:Name="CloseBtn"
+                    Width="23"
+                    Height="23"
+                    Cursor="Hand"
+                    Opacity="0.62"
+                    ToolTip="Закрыть перевод"
+                    Click="OnCloseClick">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Circle"
+                                Background="#C8101420"
+                                BorderBrush="#55DDD6FE"
+                                BorderThickness="1"
+                                CornerRadius="11.5"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <ScaleTransform x:Name="CloseScale" ScaleX="1" ScaleY="1"/>
+                            </Border.RenderTransform>
+                            <Path Data="M 2,2 L 9,9 M 9,2 L 2,9"
+                                  Stroke="#F3F5FA"
+                                  StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round"
+                                  Width="8.5" Height="8.5"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Circle" Property="Background" Value="#DD3D1624"/>
+                                <Setter TargetName="Circle" Property="BorderBrush" Value="#AAFB7185"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Circle" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.90" ScaleY="0.90"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>

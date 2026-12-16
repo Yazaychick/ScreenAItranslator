@@ -1,0 +1,27 @@
+{
+  "GeminiApiKey": "",
+  "GeminiModel": "gemini-3.5-flash-lite",
+  "EngineMode": 0,
+  "UiLanguage": "ru",
+  "ScreenSourceLang": "auto",
+  "ScreenTargetLang": "ru",
+  "ChatTargetLang": "en",
+  "ScreenHotkey": {
+    "Modifiers": 1,
+    "VirtualKey": 81
+  },
+  "ChatHotkey": {
+    "Modifiers": 1,
+    "VirtualKey": 87
+  },
+  "CopyTextHotkey": {
+    "Modifiers": 1,
+    "VirtualKey": 69
+  },
+  "UseFixedFontSize": false,
+  "FontSize": 14,
+  "OverlayOpacity": 0.88,
+  "OverlayBgMode": 0,
+  "CustomContextInstruction": "",
+  "StartWithWindows": false
+}

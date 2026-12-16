@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ScreenTranslator</title>
+<style>
+  :root {
+    --bg-base: #090b12;
+    --glass-card: rgba(18, 22, 34, 0.58);
+    --glass-card-hover: rgba(25, 30, 46, 0.72);
+    --glass-inset: rgba(10, 12, 20, 0.62);
+    --border-subtle: rgba(255, 255, 255, 0.085);
+    --border-pearl: rgba(214, 232, 255, 0.18);
+    --text-primary: #f4f7ff;
+    --text-secondary: #a4b0c9;
+    --text-muted: #6e7b96;
+    --mx: 50%;
+    --my: 20%;
+    --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+    --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+  }
+
+  /* === ЖИВОЙ ТЁМНЫЙ ПЕРЛАМУТР НА ФОНЕ === */
+  .pearl-stage {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+    background:
+      radial-gradient(120% 90% at 12% 0%, rgba(110, 231, 255, 0.13) 0%, transparent 55%),
+      radial-gradient(100% 85% at 92% 12%, rgba(196, 134, 255, 0.14) 0%, transparent 54%),
+      radial-gradient(95% 80% at 52% 105%, rgba(244, 134, 198, 0.11) 0%, transparent 55%),
+      linear-gradient(155deg, #0b0e18 0%, #090b12 48%, #0e101c 100%);
+  }
+
+  .pearl-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(68px);
+    opacity: 0.72;
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .pearl-orb.o1 {
+    width: 380px;
+    height: 300px;
+    top: -110px;
+    left: -70px;
+    background: radial-gradient(circle, rgba(114, 236, 255, 0.32) 0%, rgba(129, 140, 248, 0.16) 48%, transparent 72%);
+    animation: pearlFloat1 18s ease-in-out infinite alternate;
+  }
+
+  .pearl-orb.o2 {
+    width: 390px;
+    height: 320px;
+    top: 40px;
+    right: -110px;
+    background: radial-gradient(circle, rgba(204, 144, 255, 0.30) 0%, rgba(244, 132, 196, 0.14) 48%, transparent 72%);
+    animation: pearlFloat2 22s ease-in-out infinite alternate;
+  }
+
+  .pearl-orb.o3 {
+    width: 360px;
+    height: 260px;
+    bottom: -100px;
+    left: 22%;
+    background: radial-gradient(circle, rgba(167, 243, 208, 0.22) 0%, rgba(125, 211, 252, 0.14) 45%, transparent 74%);
+    animation: pearlFloat3 25s ease-in-out infinite alternate;
+  }
+
+  /* Перламутровая шёлковая переливающаяся вуаль */
+  .pearl-sheen {
+    position: absolute;
+    inset: -30%;
+    background: linear-gradient(
+      118deg,
+      transparent 20%,
+      rgba(165, 243, 252, 0.055) 36%,
+      rgba(233, 213, 255, 0.075) 48%,
+      rgba(251, 207, 232, 0.055) 60%,
+      transparent 76%
+    );
+    background-size: 220% 220%;
+    animation: sheenDrift 14s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+
+  /* Интерактивный перламутровый блик за курсором */
+  .pearl-cursor {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      340px circle at var(--mx) var(--my),
+      rgba(218, 240, 255, 0.095) 0%,
+      rgba(196, 155, 255, 0.045) 35%,
+      transparent 70%
+    );
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+
+  /* Тончайшая текстура матового стекла против цветовых ступенек */
+  .pearl-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.032;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  @keyframes pearlFloat1 {
+    0%   { transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+    100% { transform: translate3d(55px, 38px, 0) scale(1.12) rotate(12deg); }
+  }
+  @keyframes pearlFloat2 {
+    0%   { transform: translate3d(0, 0, 0) scale(1.04) rotate(0deg); }
+    100% { transform: translate3d(-48px, 52px, 0) scale(0.94) rotate(-14deg); }
+  }
+  @keyframes pearlFloat3 {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(38px, -42px, 0) scale(1.15); }
+  }
+  @keyframes sheenDrift {
+    0%   { background-position: 0% 20%; transform: rotate(-2deg); }
+    100% { background-position: 100% 80%; transform: rotate(2deg); }
+  }
+  @keyframes pearlGradientFlow {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+  @keyframes pulseAura {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(125, 211, 252, 0.45), inset 0 1px 0 rgba(255,255,255,0.28); }
+    50%      { box-shadow: 0 0 0 6px rgba(192, 132, 252, 0.0), inset 0 1px 0 rgba(255,255,255,0.45); }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* === КАРКАС ПРИЛОЖЕНИЯ === */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+    transition: opacity 0.26s var(--ease-smooth), transform 0.30s var(--ease-spring);
+  }
+  .app-shell.ready {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .app-shell.closing {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+
+  /* Тонкий перламутровый блик по верхней кромке окна */
+  .top-pearl-rim {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    z-index: 20;
+    background: linear-gradient(90deg, transparent, rgba(165, 243, 252, 0.65), rgba(221, 180, 255, 0.7), rgba(251, 207, 232, 0.55), transparent);
+    background-size: 200% 100%;
+    animation: pearlGradientFlow 8s ease infinite;
+    pointer-events: none;
+  }
+
+  /* === ШАПКА (ПЕРЕТАСКИВАНИЕ ОКНА) === */
+  .titlebar {
+    height: 58px;
+    padding: 0 18px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  .titlebar:active { cursor: grabbing; }
+
+  .win-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .win-btn {
+    width: 32px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.2s var(--ease-smooth);
+  }
+  .win-btn:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(214, 232, 255, 0.25);
+    color: #ffffff;
+  }
+  .win-btn:active { transform: scale(0.90); }
+  .win-btn.close-btn:hover {
+    background: rgba(244, 63, 94, 0.20);
+    border-color: rgba(251, 113, 133, 0.42);
+    color: #ffe4e6;
+    box-shadow: 0 0 16px rgba(244, 63, 94, 0.24);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    pointer-events: none;
+  }
+
+  .brand-badge {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 15px;
+    color: #08101c;
+    background: linear-gradient(135deg, #bae6fd 0%, #e9d5ff 48%, #fbcfe8 100%);
+    background-size: 200% 200%;
+    animation: pearlGradientFlow 6s ease infinite;
+    box-shadow: 0 4px 16px rgba(165, 216, 255, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  }
+
+  .brand-title {
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  .mode-live-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: all 0.38s var(--ease-smooth);
+    background-size: 220% 220%;
+    animation: pearlGradientFlow 5.5s ease infinite;
+  }
+  .mode-live-pill.turbo {
+    color: #cffafe;
+    background-image: linear-gradient(120deg, rgba(56, 189, 248, 0.24), rgba(129, 140, 248, 0.22), rgba(45, 212, 191, 0.24));
+    border-color: rgba(103, 232, 249, 0.36);
+    box-shadow: 0 0 14px rgba(56, 189, 248, 0.16);
+  }
+  .mode-live-pill.smart {
+    color: #f5d0fe;
+    background-image: linear-gradient(120deg, rgba(168, 85, 247, 0.28), rgba(236, 72, 153, 0.24), rgba(96, 165, 250, 0.24));
+    border-color: rgba(216, 180, 254, 0.4);
+    box-shadow: 0 0 14px rgba(192, 132, 252, 0.20);
+  }
+
+  .close-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.22s var(--ease-smooth);
+  }
+  .close-btn:hover {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(251, 113, 133, 0.35);
+    color: #ffe4e6;
+    box-shadow: 0 0 16px rgba(244, 63, 94, 0.22);
+  }
+  .close-btn:active { transform: scale(0.90); }
+
+  /* === СКОЛЬЗЯЩИЕ ВКЛАДКИ === */
+  .tabs-wrap {
+    padding: 2px 24px 14px;
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  .tab-bar {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 4px;
+    border-radius: 13px;
+    background: rgba(11, 14, 23, 0.68);
+    border: 1px solid var(--border-subtle);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(16px);
+  }
+
+  .tab-slider {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 9.5px;
+    background: linear-gradient(125deg,
+      rgba(165, 243, 252, 0.22) 0%,
+      rgba(196, 181, 253, 0.22) 50%,
+      rgba(249, 168, 212, 0.20) 100%);
+    background-size: 220% 220%;
+    animation: pearlGradientFlow 6.5s ease infinite;
+    border: 1px solid rgba(224, 238, 255, 0.26);
+    box-shadow: 0 4px 16px rgba(139, 168, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    transition: transform 0.36s var(--ease-spring);
+    pointer-events: none;
+  }
+
+  .tab-btn {
+    position: relative;
+    z-index: 1;
+    height: 32px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: color 0.22s ease, transform 0.18s var(--ease-spring);
+  }
+  .tab-btn:hover { color: #e2e8f0; }
+  .tab-btn.active { color: #ffffff; text-shadow: 0 0 12px rgba(210, 235, 255, 0.35); }
+  .tab-btn:active { transform: scale(0.96); }
+
+  /* === ОБЛАСТЬ КОНТЕНТА ВКЛАДОК === */
+  .content-area {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 4px 24px 14px;
+    position: relative;
+    overflow-y: auto;
+    overflow-x: visible;
+  }
+  .content-area::-webkit-scrollbar { width: 6px; }
+  .content-area::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+
+  .tab-panel {
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+    animation: panelEnter 0.28s var(--ease-smooth) forwards;
+  }
+  .tab-panel.active {
+    display: flex;
+  }
+
+  @keyframes panelEnter {
+    from { opacity: 0; transform: translateY(7px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* === СТЕКЛЯННАЯ ПЕРЛАМУТРОВАЯ КАРТОЧКА === */
+  .glass-card {
+    position: relative;
+    padding: 16px 18px;
+    border-radius: 15px;
+    background: var(--glass-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(18px);
+    transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+  }
+  .glass-card:hover {
+    border-color: rgba(214, 232, 255, 0.15);
+    background: var(--glass-card-hover);
+  }
+
+  .card-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* === КНОПКИ С ЭФФЕКТОМ НАЖАТИЯ (RIPPLE + БЛИК) === */
+  .ripple-host {
+    position: relative;
+    overflow: hidden;
+  }
+  .ripple-wave {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(186, 230, 253, 0.25) 45%, transparent 72%);
+    animation: rippleExpand 0.56s var(--ease-smooth) forwards;
+    z-index: 5;
+  }
+  @keyframes rippleExpand {
+    to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+  }
+
+  /* === КАРТОЧКИ РЕЖИМА ПЕРЕВОДА (ПЕРЕЛИВАЮТСЯ ПО СОСТОЯНИЮ ВКЛ/ВЫКЛ!) === */
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .mode-card {
+    position: relative;
+    overflow: hidden;
+    padding: 13px 13px 12px;
+    border-radius: 12px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--text-secondary);
+    background: rgba(14, 17, 28, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition:
+      transform 0.22s var(--ease-spring),
+      border-color 0.3s ease,
+      box-shadow 0.35s ease,
+      color 0.25s ease,
+      background 0.35s ease;
+  }
+  .mode-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.11) 50%, transparent 70%);
+    transform: translateX(-130%);
+    transition: transform 0.65s var(--ease-smooth);
+    pointer-events: none;
+  }
+  .mode-card:hover {
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-1.5px);
+    color: #e2e8f0;
+  }
+  .mode-card:hover::after { transform: translateX(130%); }
+  .mode-card:active { transform: scale(0.965); }
+
+  /* ВКЛ: Турбо — живой бирюзово-опаловый перламутр */
+  .mode-card.active.turbo {
+    color: #ffffff;
+    background: linear-gradient(130deg,
+      rgba(56, 189, 248, 0.30) 0%,
+      rgba(99, 102, 241, 0.24) 48%,
+      rgba(45, 212, 191, 0.30) 100%);
+    background-size: 240% 240%;
+    animation: pearlGradientFlow 5.5s ease infinite;
+    border-color: rgba(125, 211, 252, 0.58);
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+
+  /* ВКЛ: Умный ИИ — живой фиолетово-розовый перламутр */
+  .mode-card.active.smart {
+    color: #ffffff;
+    background: linear-gradient(130deg,
+      rgba(168, 85, 247, 0.34) 0%,
+      rgba(236, 72, 153, 0.26) 50%,
+      rgba(96, 165, 250, 0.30) 100%);
+    background-size: 240% 240%;
+    animation: pearlGradientFlow 5.5s ease infinite;
+    border-color: rgba(216, 180, 254, 0.60);
+    box-shadow: 0 8px 24px rgba(168, 85, 247, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+
+  .mode-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+  }
+  .mode-card-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .state-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.35);
+    transition: all 0.3s ease;
+  }
+  .mode-card.active.turbo .state-dot {
+    background: #67e8f9;
+    box-shadow: 0 0 10px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.7);
+  }
+  .mode-card.active.smart .state-dot {
+    background: #f0abfc;
+    box-shadow: 0 0 10px #c084fc, 0 0 18px rgba(192, 132, 252, 0.7);
+  }
+  .mode-card-desc {
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: rgba(226, 232, 240, 0.68);
+  }
+  .mode-card.active .mode-card-desc { color: rgba(248, 250, 255, 0.88); }
+
+  /* === СЕТКА 2 И 3 КОЛОНКИ === */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+
+  .field-label {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  /* === КАСТОМНЫЙ ПЕРЛАМУТРОВЫЙ ВЫПАДАЮЩИЙ СПИСОК (БЕЗ БЕЛОГО WINDOWS SELECT!) === */
+  .p-select {
+    position: relative;
+  }
+  .p-select-btn {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(12, 15, 25, 0.78);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.22s var(--ease-smooth);
+  }
+  .p-select-btn:hover {
+    border-color: rgba(186, 230, 253, 0.34);
+    background: rgba(20, 25, 40, 0.88);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  }
+  .p-select-btn:active { transform: scale(0.98); }
+  .p-select.open .p-select-btn {
+    border-color: rgba(165, 243, 252, 0.55);
+    box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.14);
+  }
+  .p-select.disabled {
+    opacity: 0.42;
+    pointer-events: none;
+  }
+  .p-select-val {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .p-select-chevron {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    transition: transform 0.25s var(--ease-spring);
+  }
+  .p-select.open .p-select-chevron { transform: rotate(180deg); color: #bae6fd; }
+
+  .p-select-menu {
+    position: fixed;
+    max-height: 210px;
+    overflow-y: auto;
+    padding: 5px;
+    border-radius: 12px;
+    background: rgba(14, 18, 30, 0.98);
+    border: 1px solid rgba(204, 224, 255, 0.28);
+    box-shadow: 0 20px 46px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(22px);
+    z-index: 9999;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+    pointer-events: none;
+    transition: opacity 0.16s ease, transform 0.20s var(--ease-spring);
+  }
+  .p-select-menu.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+  .p-select-menu::-webkit-scrollbar { width: 5px; }
+  .p-select-menu::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 99px; }
+
+  .p-select-item {
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .p-select-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+  }
+  .p-select-item.selected {
+    color: #ffffff;
+    font-weight: 600;
+    background: linear-gradient(120deg, rgba(56, 189, 248, 0.24), rgba(192, 132, 252, 0.24));
+    border: 1px solid rgba(186, 230, 253, 0.25);
+  }
+
+  /* === КНОПКИ ГОРЯЧИХ КЛАВИШ === */
+  .hotkey-btn {
+    width: 100%;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: linear-gradient(160deg, rgba(24, 29, 46, 0.78), rgba(13, 16, 26, 0.85));
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: all 0.22s var(--ease-spring);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 3px 10px rgba(0, 0, 0, 0.22);
+  }
+  .hotkey-btn:hover {
+    border-color: rgba(186, 230, 253, 0.36);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(125, 211, 252, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .hotkey-btn:active { transform: scale(0.95); }
+  .hotkey-btn.recording {
+    color: #ffffff;
+    border-color: rgba(125, 211, 252, 0.75);
+    background: linear-gradient(125deg, rgba(56, 189, 248, 0.32), rgba(192, 132, 252, 0.32), rgba(244, 114, 182, 0.28));
+    background-size: 220% 220%;
+    animation: pearlGradientFlow 3s ease infinite, pulseAura 1.4s ease-in-out infinite;
+  }
+  .hotkey-btn.saved-flash {
+    border-color: rgba(52, 211, 153, 0.8);
+    background: linear-gradient(125deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.30));
+    box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+  }
+
+  /* === СКОЛЬЗЯЩИЕ СЕГМЕНТНЫЕ ПЕРЕКЛЮЧАТЕЛИ С ПЕРЕЛИВОМ ПО СОСТОЯНИЮ === */
+  .seg-track {
+    position: relative;
+    display: grid;
+    padding: 3.5px;
+    border-radius: 11px;
+    background: rgba(10, 12, 20, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+  }
+  .seg-track.cols-2 { grid-template-columns: 1fr 1fr; }
+  .seg-track.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+  .seg-thumb {
+    position: absolute;
+    top: 3.5px;
+    bottom: 3.5px;
+    left: 3.5px;
+    border-radius: 8px;
+    background-size: 240% 240%;
+    animation: pearlGradientFlow 5s ease infinite;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    transition:
+      transform 0.36s var(--ease-spring),
+      background 0.4s ease,
+      box-shadow 0.4s ease,
+      border-color 0.4s ease;
+    pointer-events: none;
+  }
+  .seg-track.cols-2 .seg-thumb { width: calc((100% - 7px) / 2); }
+  .seg-track.cols-3 .seg-thumb { width: calc((100% - 7px) / 3); }
+
+  /* Палитры перелива для разных состояний */
+  .seg-thumb.tone-cyan {
+    background-image: linear-gradient(125deg, rgba(56, 189, 248, 0.38), rgba(99, 102, 241, 0.30), rgba(45, 212, 191, 0.36));
+    border-color: rgba(125, 211, 252, 0.55);
+    box-shadow: 0 4px 16px rgba(56, 189, 248, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  .seg-thumb.tone-pearl {
+    background-image: linear-gradient(125deg, rgba(168, 85, 247, 0.36), rgba(236, 72, 153, 0.26), rgba(125, 211, 252, 0.34));
+    border-color: rgba(216, 180, 254, 0.52);
+    box-shadow: 0 4px 16px rgba(192, 132, 252, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  .seg-thumb.tone-emerald {
+    background-image: linear-gradient(125deg, rgba(16, 185, 129, 0.40), rgba(45, 212, 191, 0.32), rgba(56, 189, 248, 0.34));
+    border-color: rgba(110, 231, 183, 0.55);
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+
+  .seg-btn {
+    position: relative;
+    z-index: 1;
+    height: 31px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 7.5px;
+    transition: color 0.22s ease, transform 0.16s var(--ease-spring);
+  }
+  .seg-btn:hover { color: #e2e8f0; }
+  .seg-btn.active { color: #ffffff; }
+  .seg-btn:active { transform: scale(0.95); }
+
+  /* === ПЕРЛАМУТРОВЫЙ ПЕРЕКЛЮЧАТЕЛЬ (TOGGLE SWITCH ВКЛ / ВЫКЛ) === */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+  .toggle-info-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .toggle-info-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .pearl-switch {
+    position: relative;
+    width: 48px;
+    height: 26px;
+    border-radius: 999px;
+    flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(135deg, rgba(30, 35, 52, 0.9), rgba(17, 20, 32, 0.95));
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+    transition: all 0.34s var(--ease-smooth);
+    cursor: pointer;
+  }
+  .pearl-switch.on {
+    border-color: rgba(110, 231, 183, 0.65);
+    background: linear-gradient(125deg, #10b981 0%, #2dd4bf 45%, #38bdf8 100%);
+    background-size: 220% 220%;
+    animation: pearlGradientFlow 4s ease infinite;
+    box-shadow: 0 0 18px rgba(45, 212, 191, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  .pearl-switch-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbeafe 65%, #cbd5e1 100%);
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+    transition: transform 0.34s var(--ease-spring), width 0.18s ease;
+  }
+  .pearl-switch:active .pearl-switch-knob { width: 22px; }
+  .pearl-switch.on .pearl-switch-knob {
+    transform: translateX(22px);
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ecfeff 70%, #d1fae5 100%);
+  }
+  .pearl-switch.on:active .pearl-switch-knob { transform: translateX(18px); }
+
+  /* === ПОЛЯ ВВОДА === */
+  .input-row {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+  }
+
+  .pearl-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(10, 13, 22, 0.78);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    transition: all 0.24s var(--ease-smooth);
+  }
+  .pearl-input::placeholder { color: var(--text-muted); }
+  .pearl-input:hover { border-color: rgba(255, 255, 255, 0.18); }
+  .pearl-input:focus {
+    border-color: rgba(165, 243, 252, 0.58);
+    background: rgba(14, 18, 32, 0.92);
+    box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.15), 0 0 20px rgba(192, 132, 252, 0.12);
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(18, 22, 36, 0.78);
+    color: var(--text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all 0.2s var(--ease-spring);
+  }
+  .icon-btn:hover {
+    color: #fff;
+    border-color: rgba(186, 230, 253, 0.36);
+    background: rgba(30, 37, 58, 0.9);
+  }
+  .icon-btn:active { transform: scale(0.92); }
+
+  /* === ВТОРИЧНАЯ И ОСНОВНАЯ ПЕРЛАМУТРОВЫЕ КНОПКИ === */
+  .btn-ghost {
+    height: 36px;
+    padding: 0 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(22, 27, 42, 0.72);
+    color: #d8e1f2;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.22s var(--ease-spring);
+  }
+  .btn-ghost:hover {
+    background: rgba(34, 42, 64, 0.88);
+    border-color: rgba(204, 224, 255, 0.32);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .btn-ghost:active { transform: scale(0.95); }
+  .btn-ghost:disabled { opacity: 0.5; pointer-events: none; }
+
+  .btn-pearl-primary {
+    height: 36px;
+    min-width: 126px;
+    padding: 0 20px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    color: #07101d;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: linear-gradient(120deg, #bae6fd 0%, #ddd6fe 35%, #fbcfe8 68%, #99f6e4 100%);
+    background-size: 260% 260%;
+    animation: pearlGradientFlow 5.5s ease infinite;
+    box-shadow: 0 6px 22px rgba(165, 216, 255, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+    transition: transform 0.2s var(--ease-spring), box-shadow 0.25s ease, filter 0.2s ease;
+  }
+  .btn-pearl-primary:hover {
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 28px rgba(186, 210, 255, 0.40), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    filter: brightness(1.06);
+  }
+  .btn-pearl-primary:active { transform: scale(0.95); }
+  .btn-pearl-primary.saved {
+    background: linear-gradient(120deg, #6ee7b7, #5eead4, #7dd3fc);
+    box-shadow: 0 8px 26px rgba(52, 211, 153, 0.42);
+  }
+
+  .api-status {
+    min-height: 18px;
+    margin-top: 8px;
+    font-size: 11.5px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    transition: color 0.25s ease;
+  }
+  .api-status.ok { color: #6ee7b7; }
+  .api-status.err { color: #fda4af; }
+
+  .spinner {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top-color: #bae6fd;
+    animation: spin 0.7s linear infinite;
+  }
+
+  .font-row {
+    display: grid;
+    grid-template-columns: 1fr 106px;
+    gap: 10px;
+    align-items: center;
+  }
+
+  /* === ПОДВАЛ === */
+  .footer {
+    height: 64px;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(8, 10, 18, 0.58);
+    backdrop-filter: blur(16px);
+    flex-shrink: 0;
+  }
+  .footer-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
+  }
+  .footer-actions {
+    display: flex;
+    gap: 9px;
+  }
+</style>
+</head>
+<body>
+  <div class="pearl-stage">
+    <div class="pearl-orb o1"></div>
+    <div class="pearl-orb o2"></div>
+    <div class="pearl-orb o3"></div>
+    <div class="pearl-sheen"></div>
+    <div class="pearl-cursor"></div>
+    <div class="pearl-grain"></div>
+  </div>
+  <div class="top-pearl-rim"></div>
+
+  <div class="app-shell" id="appShell">
+    <!-- Шапка -->
+    <div class="titlebar" id="titlebar">
+      <div class="brand">
+        <div class="brand-badge">А</div>
+        <span class="brand-title">ScreenTranslator</span>
+        <span class="mode-live-pill turbo" id="headerModePill">⚡ Турбо</span>
+      </div>
+      <div class="win-controls">
+        <button class="win-btn ripple-host" id="minBtn" title="Свернуть">
+          <svg width="11" height="2" viewBox="0 0 11 2" fill="none">
+            <path d="M1 1H10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button class="win-btn ripple-host" id="maxBtn" title="На весь экран">
+          <svg id="maxIcon" width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <rect x="1.5" y="1.5" width="8" height="8" rx="1.8" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+        </button>
+        <button class="win-btn close-btn ripple-host" id="closeTopBtn" title="Закрыть (Esc)">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <path d="M1.5 1.5L9.5 9.5M9.5 1.5L1.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Вкладки -->
+    <div class="tabs-wrap">
+      <div class="tab-bar" id="tabBar">
+        <div class="tab-slider" id="tabSlider"></div>
+        <button class="tab-btn active ripple-host" data-tab="0" data-i18n="tabMain">Основное</button>
+        <button class="tab-btn ripple-host" data-tab="1" data-i18n="tabLook">Вид</button>
+        <button class="tab-btn ripple-host" data-tab="2" data-i18n="tabAi">ИИ и ключ</button>
+      </div>
+    </div>
+
+    <!-- Контент -->
+    <div class="content-area">
+      <!-- ВКЛАДКА 1: ОСНОВНОЕ -->
+      <div class="tab-panel active" data-panel="0">
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblEngine">Режим перевода</div>
+          <div class="mode-grid">
+            <button class="mode-card turbo active ripple-host" id="modeTurboBtn">
+              <div class="mode-card-head">
+                <span class="mode-card-title" data-i18n="turboTitle">⚡ Турбо</span>
+                <span class="state-dot"></span>
+              </div>
+              <div class="mode-card-desc" data-i18n="turboDesc">Мгновенно (~0.2 сек), без лимитов и без ключа.</div>
+            </button>
+            <button class="mode-card smart ripple-host" id="modeSmartBtn">
+              <div class="mode-card-head">
+                <span class="mode-card-title" data-i18n="smartTitle">✦ Умный (ИИ)</span>
+                <span class="state-dot"></span>
+              </div>
+              <div class="mode-card-desc" data-i18n="smartDesc">Понимает контекст игры, диалог и живой сленг.</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblLangs">Языки</div>
+          <div class="grid-3">
+            <div>
+              <div class="field-label" data-i18n="lblUiLang">Язык интерфейса</div>
+              <div class="p-select" id="uiLangSelect"></div>
+            </div>
+            <div>
+              <div class="field-label" data-i18n="lblScreenLang">Перевод экрана →</div>
+              <div class="p-select" id="screenLangSelect"></div>
+            </div>
+            <div>
+              <div class="field-label" data-i18n="lblChatLang">Мой текст в чате →</div>
+              <div class="p-select" id="chatLangSelect"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label">
+            <span data-i18n="lblHotkeys">Горячие клавиши</span>
+            <span data-i18n="lblHotkeyHint" style="text-transform:none; letter-spacing:0; font-weight:500; opacity:0.8;">нажми, чтобы сменить</span>
+          </div>
+          <div class="grid-3">
+            <div>
+              <div class="field-label" data-i18n="lblHkScreen">Перевод экрана</div>
+              <button class="hotkey-btn ripple-host" id="hkScreenBtn">Alt + Q</button>
+            </div>
+            <div>
+              <div class="field-label" data-i18n="lblHkChat">Перевод чата</div>
+              <button class="hotkey-btn ripple-host" id="hkChatBtn">Alt + W</button>
+            </div>
+            <div>
+              <div class="field-label" data-i18n="lblHkCopy">Копир. текст</div>
+              <button class="hotkey-btn ripple-host" id="hkCopyBtn">Alt + E</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 2: ВИД -->
+      <div class="tab-panel" data-panel="1">
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblFontSize">Размер шрифта перевода</div>
+          <div class="font-row">
+            <div class="seg-track cols-2" id="fontModeTrack">
+              <div class="seg-thumb tone-pearl" id="fontModeThumb"></div>
+              <button class="seg-btn ripple-host" data-val="auto" data-i18n="fontAuto">Авто (единый)</button>
+              <button class="seg-btn ripple-host" data-val="fixed" data-i18n="fontFixed">Фикс</button>
+            </div>
+            <div class="p-select" id="fontSizeSelect"></div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblBgMode">Фон перевода</div>
+          <div class="seg-track cols-3" id="bgModeTrack">
+            <div class="seg-thumb tone-pearl" id="bgModeThumb"></div>
+            <button class="seg-btn ripple-host" data-val="0" data-i18n="bgSmart">Умный ластик</button>
+            <button class="seg-btn ripple-host" data-val="1" data-i18n="bgGlass">Стекло</button>
+            <button class="seg-btn ripple-host" data-val="2" data-i18n="bgClear">Только буквы</button>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblSystem">Система</div>
+          <div class="toggle-row" id="autostartRow">
+            <div>
+              <div class="toggle-info-title" data-i18n="autostartTitle">Запускать вместе с Windows</div>
+              <div class="toggle-info-sub" data-i18n="autostartSub">Тихий запуск в трее при включении ПК (~80 МБ ОЗУ)</div>
+            </div>
+            <div class="pearl-switch" id="autostartSwitch">
+              <div class="pearl-switch-knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 3: ИИ И КЛЮЧ -->
+      <div class="tab-panel" data-panel="2">
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblApiKey">Google AI Studio ключ</div>
+          <div class="input-row">
+            <input type="password" class="pearl-input" id="apiKeyInput" placeholder="Вставьте ключ Google API..." autocomplete="off" spellcheck="false" />
+            <button class="icon-btn ripple-host" id="toggleKeyBtn" title="Показать / скрыть ключ">
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+                <path d="M1 6C3 2.5 5.5 1 8 1C10.5 1 13 2.5 15 6C13 9.5 10.5 11 8 11C5.5 11 3 9.5 1 6Z" stroke="currentColor" stroke-width="1.35"/>
+                <circle cx="8" cy="6" r="2" stroke="currentColor" stroke-width="1.35"/>
+              </svg>
+            </button>
+            <button class="btn-ghost ripple-host" id="testKeyBtn" data-i18n="btnTest">Тест</button>
+          </div>
+          <div class="api-status" id="apiStatus"></div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblModel">Модель Gemini</div>
+          <div class="p-select" id="modelSelect"></div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-label" data-i18n="lblCustomRule">Доп. правило для ИИ (необязательно)</div>
+          <input type="text" class="pearl-input" id="customContextInput" placeholder="Например: переводи в стиле киберпанка, без лишней вежливости" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Подвал -->
+    <div class="footer">
+      <span class="footer-hint" id="footerHint">Alt + Q • Alt + W • Alt + E</span>
+      <div class="footer-actions">
+        <button class="btn-ghost ripple-host" id="cancelBtn" data-i18n="btnCancel">Отмена</button>
+        <button class="btn-pearl-primary ripple-host" id="saveBtn" data-i18n="btnSave">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const send = (obj) => {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(JSON.stringify(obj));
+    }
+  };
+
+  // === СЛЕЖЕНИЕ ПЕРЛАМУТРОВОГО БЛИКА ЗА КУРСОРОМ ===
+  let rafId = null, cx = 50, cy = 20;
+  document.addEventListener('pointermove', (e) => {
+    cx = (e.clientX / window.innerWidth) * 100;
+    cy = (e.clientY / window.innerHeight) * 100;
+    if (!rafId) {
+      rafId = requestAnimationFrame(() => {
+        document.documentElement.style.setProperty('--mx', cx.toFixed(1) + '%');
+        document.documentElement.style.setProperty('--my', cy.toFixed(1) + '%');
+        rafId = null;
+      });
+    }
+  });
+
+  // === ЭФФЕКТ ВОЛНЫ-ВСПЫШКИ ПРИ НАЖАТИИ НА ЛЮБУЮ КНОПКУ ===
+  document.addEventListener('pointerdown', (e) => {
+    const host = e.target.closest('.ripple-host');
+    if (!host) return;
+    const rect = host.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 2.1;
+    const wave = document.createElement('span');
+    wave.className = 'ripple-wave';
+    wave.style.width = size + 'px';
+    wave.style.height = size + 'px';
+    wave.style.left = (e.clientX - rect.left) + 'px';
+    wave.style.top = (e.clientY - rect.top) + 'px';
+    host.appendChild(wave);
+    setTimeout(() => wave.remove(), 600);
+  });
+
+  // === ПЕРЕТАСКИВАНИЕ И ПОЛНЫЙ ЭКРАН ===
+  const titlebar = document.getElementById('titlebar');
+  titlebar.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && e.detail === 1 && !e.target.closest('button')) {
+      send({ type: 'drag' });
+    }
+  });
+  titlebar.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button')) send({ type: 'toggleMaximize' });
+  });
+  document.getElementById('minBtn').addEventListener('click', () => send({ type: 'minimize' }));
+  document.getElementById('maxBtn').addEventListener('click', () => send({ type: 'toggleMaximize' }));
+
+  function updateMaximizeIcon(isMax) {
+    const icon = document.getElementById('maxIcon');
+    if (isMax) {
+      icon.innerHTML = '<rect x="1.5" y="3.2" width="6.3" height="6.3" rx="1.4" stroke="currentColor" stroke-width="1.4"/><path d="M3.6 3.2V2.2C3.6 1.8 3.9 1.5 4.3 1.5H8.8C9.2 1.5 9.5 1.8 9.5 2.2V6.7C9.5 7.1 9.2 7.4 8.8 7.4H7.8" stroke="currentColor" stroke-width="1.4"/>';
+    } else {
+      icon.innerHTML = '<rect x="1.5" y="1.5" width="8" height="8" rx="1.8" stroke="currentColor" stroke-width="1.5"/>';
+    }
+  }
+
+  // === СЛОВАРЬ ЛОКАЛИЗАЦИИ (RU / EN / UK / DE / ES / ZH) ===
+  const I18N = {
+    ru: {
+      tabMain: 'Основное', tabLook: 'Вид', tabAi: 'ИИ и ключ',
+      lblEngine: 'Режим перевода', turboTitle: '⚡ Турбо', turboDesc: 'Мгновенно (~0.2 сек), без лимитов и без ключа.',
+      smartTitle: '✦ Умный (ИИ)', smartDesc: 'Понимает контекст игры, диалог и живой сленг.',
+      pillTurbo: '⚡ Турбо', pillSmart: '✦ Умный ИИ',
+      lblLangs: 'Языки', lblUiLang: 'Язык интерфейса', lblScreenLang: 'Перевод экрана →', lblChatLang: 'Мой текст в чате →',
+      lblHotkeys: 'Горячие клавиши', lblHotkeyHint: 'нажми, чтобы сменить',
+      lblHkScreen: 'Перевод экрана', lblHkChat: 'Перевод чата', lblHkCopy: 'Копир. текст', pressKey: 'Нажмите...',
+      lblBgMode: 'Фон перевода', bgSmart: 'Умный ластик', bgGlass: 'Стекло', bgClear: 'Только буквы',
+      lblFontSize: 'Размер шрифта перевода', fontAuto: 'Авто (единый)', fontFixed: 'Фикс',
+      lblSystem: 'Система', autostartTitle: 'Запускать вместе с Windows', autostartSub: 'Тихий запуск в трее при включении ПК (~80 МБ ОЗУ)',
+      lblApiKey: 'Google AI Studio ключ', apiPlaceholder: 'Вставьте ключ Google API...', btnTest: 'Тест', checking: 'Проверяю связь с Google API...',
+      lblModel: 'Модель Gemini', lblCustomRule: 'Доп. правило для ИИ (необязательно)',
+      rulePlaceholder: 'Например: переводи в стиле киберпанка, без лишней вежливости',
+      btnCancel: 'Отмена', btnSave: 'Сохранить', btnSaved: '✓ Сохранено'
+    },
+    en: {
+      tabMain: 'General', tabLook: 'Display', tabAi: 'AI & API Key',
+      lblEngine: 'Translation engine', turboTitle: '⚡ Turbo', turboDesc: 'Instant (~0.2s), unlimited and no API key required.',
+      smartTitle: '✦ Smart (AI)', smartDesc: 'Understands game context, dialogue memory and slang.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ Smart AI',
+      lblLangs: 'Languages', lblUiLang: 'Interface language', lblScreenLang: 'Screen target →', lblChatLang: 'My chat target →',
+      lblHotkeys: 'Hotkeys', lblHotkeyHint: 'click to rebind',
+      lblHkScreen: 'Translate screen', lblHkChat: 'Translate chat', lblHkCopy: 'Copy text', pressKey: 'Press key...',
+      lblBgMode: 'Overlay background', bgSmart: 'Smart eraser', bgGlass: 'Frosted glass', bgClear: 'Text only',
+      lblFontSize: 'Overlay font size', fontAuto: 'Auto (uniform)', fontFixed: 'Fixed',
+      lblSystem: 'System', autostartTitle: 'Launch with Windows', autostartSub: 'Quiet tray startup on boot (~80 MB RAM)',
+      lblApiKey: 'Google AI Studio API Key', apiPlaceholder: 'Paste your Google API key...', btnTest: 'Test', checking: 'Testing Google API connection...',
+      lblModel: 'Gemini Model', lblCustomRule: 'Custom AI instruction (optional)',
+      rulePlaceholder: 'Example: keep gaming slang natural, concise UI labels',
+      btnCancel: 'Cancel', btnSave: 'Save', btnSaved: '✓ Saved'
+    },
+    uk: {
+      tabMain: 'Основне', tabLook: 'Вигляд', tabAi: 'ШІ та ключ',
+      lblEngine: 'Режим перекладу', turboTitle: '⚡ Турбо', turboDesc: 'Миттєво (~0.2 сек), без лімітів і без ключа.',
+      smartTitle: '✦ Розумний (ШІ)', smartDesc: 'Розуміє контекст гри, діалог та живий сленг.',
+      pillTurbo: '⚡ Турбо', pillSmart: '✦ Розумний ШІ',
+      lblLangs: 'Мови', lblUiLang: 'Мова інтерфейсу', lblScreenLang: 'Переклад екрана →', lblChatLang: 'Мій текст у чаті →',
+      lblHotkeys: 'Гарячі клавіші', lblHotkeyHint: 'натисни, щоб змінити',
+      lblHkScreen: 'Переклад екрана', lblHkChat: 'Переклад чату', lblHkCopy: 'Копіюв. текст', pressKey: 'Натисніть...',
+      lblBgMode: 'Фон перекладу', bgSmart: 'Розумний ластик', bgGlass: 'Скло', bgClear: 'Лише літери',
+      lblFontSize: 'Розмір шрифту перекладу', fontAuto: 'Авто (єдиний)', fontFixed: 'Фікс',
+      lblSystem: 'Система', autostartTitle: 'Запускати разом з Windows', autostartSub: 'Тихий запуск у треї при ввімкненні ПК (~80 МБ ОЗП)',
+      lblApiKey: 'Ключ Google AI Studio', apiPlaceholder: 'Вставте ключ Google API...', btnTest: 'Тест', checking: 'Перевіряю зв’язок з Google API...',
+      lblModel: 'Модель Gemini', lblCustomRule: 'Дод. правило для ШІ (необов’язково)',
+      rulePlaceholder: 'Наприклад: перекладай ігровий сленг природно',
+      btnCancel: 'Скасувати', btnSave: 'Зберегти', btnSaved: '✓ Збережено'
+    },
+    de: {
+      tabMain: 'Allgemein', tabLook: 'Ansicht', tabAi: 'KI & Schlüssel',
+      lblEngine: 'Übersetzungsmodus', turboTitle: '⚡ Turbo', turboDesc: 'Sofort (~0,2 s), ohne Limits und ohne API-Key.',
+      smartTitle: '✦ Smart (KI)', smartDesc: 'Versteht Spielkontext, Dialoge und Slang.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ Smart KI',
+      lblLangs: 'Sprachen', lblUiLang: 'Oberflächensprache', lblScreenLang: 'Bildschirm →', lblChatLang: 'Mein Chat →',
+      lblHotkeys: 'Tastenkürzel', lblHotkeyHint: 'klicken zum Ändern',
+      lblHkScreen: 'Bildschirm', lblHkChat: 'Chat', lblHkCopy: 'Text kopieren', pressKey: 'Taste drücken...',
+      lblBgMode: 'Hintergrund', bgSmart: 'Smart-Radierer', bgGlass: 'Milchglas', bgClear: 'Nur Text',
+      lblFontSize: 'Schriftgröße', fontAuto: 'Auto (einheitlich)', fontFixed: 'Fest',
+      lblSystem: 'System', autostartTitle: 'Mit Windows starten', autostartSub: 'Leiser Start im Infobereich (~80 MB RAM)',
+      lblApiKey: 'Google AI Studio Schlüssel', apiPlaceholder: 'Google API-Key einfügen...', btnTest: 'Test', checking: 'Verbindung wird geprüft...',
+      lblModel: 'Gemini-Modell', lblCustomRule: 'Zusatzregel für KI (optional)',
+      rulePlaceholder: 'Z. B.: Gaming-Slang natürlich übersetzen',
+      btnCancel: 'Abbrechen', btnSave: 'Speichern', btnSaved: '✓ Gespeichert'
+    },
+    es: {
+      tabMain: 'General', tabLook: 'Vista', tabAi: 'IA y Clave',
+      lblEngine: 'Modo de traducción', turboTitle: '⚡ Turbo', turboDesc: 'Instantáneo (~0.2 s), sin límites ni clave.',
+      smartTitle: '✦ Inteligente (IA)', smartDesc: 'Entiende el contexto del juego y los diálogos.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ IA Smart',
+      lblLangs: 'Idiomas', lblUiLang: 'Idioma de interfaz', lblScreenLang: 'Pantalla →', lblChatLang: 'Mi chat →',
+      lblHotkeys: 'Atajos', lblHotkeyHint: 'clic para cambiar',
+      lblHkScreen: 'Traducir pantalla', lblHkChat: 'Traducir chat', lblHkCopy: 'Copiar texto', pressKey: 'Pulsa tecla...',
+      lblBgMode: 'Fondo de traducción', bgSmart: 'Borrador smart', bgGlass: 'Cristal', bgClear: 'Solo texto',
+      lblFontSize: 'Tamaño de fuente', fontAuto: 'Auto (uniforme)', fontFixed: 'Fijo',
+      lblSystem: 'Sistema', autostartTitle: 'Iniciar con Windows', autostartSub: 'Inicio silencioso en la bandeja (~80 MB RAM)',
+      lblApiKey: 'Clave de Google AI Studio', apiPlaceholder: 'Pega tu clave de Google API...', btnTest: 'Probar', checking: 'Comprobando conexión...',
+      lblModel: 'Modelo Gemini', lblCustomRule: 'Regla extra para IA (opcional)',
+      rulePlaceholder: 'Ejemplo: mantén jerga gamer natural',
+      btnCancel: 'Cancelar', btnSave: 'Guardar', btnSaved: '✓ Guardado'
+    },
+    zh: {
+      tabMain: '常规', tabLook: '外观', tabAi: 'AI 与密钥',
+      lblEngine: '翻译引擎', turboTitle: '⚡ 极速模式', turboDesc: '极速响应（约 0.2 秒），无限额无需密钥。',
+      smartTitle: '✦ 智能 AI', smartDesc: '理解游戏语境、对话记忆与地道俚语。',
+      pillTurbo: '⚡ 极速', pillSmart: '✦ 智能 AI',
+      lblLangs: '语言设置', lblUiLang: '界面语言', lblScreenLang: '屏幕翻译为 →', lblChatLang: '聊天输入翻译为 →',
+      lblHotkeys: '快捷键', lblHotkeyHint: '点击重新绑定',
+      lblHkScreen: '屏幕翻译', lblHkChat: '聊天翻译', lblHkCopy: '复制文字', pressKey: '请按键...',
+      lblBgMode: '背景模式', bgSmart: '智能擦除', bgGlass: '毛玻璃', bgClear: '纯文字',
+      lblFontSize: '翻译字体大小', fontAuto: '自动（统一）', fontFixed: '固定',
+      lblSystem: '系统', autostartTitle: '随 Windows 启动', autostartSub: '开机静默运行于托盘（约 80 MB 内存）',
+      lblApiKey: 'Google AI Studio 密钥', apiPlaceholder: '粘贴 Google API 密钥...', btnTest: '测试', checking: '正在测试连接...',
+      lblModel: 'Gemini 模型', lblCustomRule: 'AI 附加指令（可选）',
+      rulePlaceholder: '例如：保持游戏术语自然简洁',
+      btnCancel: '取消', btnSave: '保存', btnSaved: '✓ 已保存'
+    }
+  };
+
+  function tr(key) {
+    const dict = I18N[state.uiLanguage] || I18N.ru;
+    return dict[key] || I18N.ru[key] || key;
+  }
+
+  function applyUiLanguage() {
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = tr(el.dataset.i18n);
+    });
+    apiKeyInput.placeholder = tr('apiPlaceholder');
+    customContextInput.placeholder = tr('rulePlaceholder');
+    updateEngineModeUi();
+    refreshHotkeyLabels();
+  }
+
+  // === ВКЛАДКИ ===
+  const tabSlider = document.getElementById('tabSlider');
+  const tabBtns = [...document.querySelectorAll('.tab-btn')];
+  const panels = [...document.querySelectorAll('.tab-panel')];
+
+  function switchTab(idx) {
+    closeAllSelects();
+    tabSlider.style.transform = `translateX(${idx * 100}%)`;
+    tabBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+    panels.forEach((p, i) => p.classList.toggle('active', i === idx));
+  }
+  tabBtns.forEach((b) => b.addEventListener('click', () => switchTab(Number(b.dataset.tab))));
+
+  // === КАСТОМНЫЕ ВЫПАДАЮЩИЕ СПИСКИ (ПОРТАЛ НА BODY: ВСЕГДА ПОВЕРХ ВСЕХ КАРТОЧЕК!) ===
+  const openSelects = new Map();
+  function closeAllSelects(except = null) {
+    openSelects.forEach((menu, root) => {
+      if (root !== except) {
+        root.classList.remove('open');
+        menu.classList.remove('open');
+      }
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.p-select') && !e.target.closest('.p-select-menu')) closeAllSelects();
+  });
+  window.addEventListener('resize', () => closeAllSelects());
+  document.querySelector('.content-area').addEventListener('scroll', () => closeAllSelects());
+
+  function createSelect(containerId, items, initialVal, onChange) {
+    const root = document.getElementById(containerId);
+    if (openSelects.has(root)) {
+      openSelects.get(root).remove();
+    }
+    let current = initialVal;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'p-select-btn ripple-host';
+    btn.innerHTML = `<span class="p-select-val"></span>
+      <svg class="p-select-chevron" viewBox="0 0 14 14" fill="none">
+        <path d="M3.5 5.25L7 8.75L10.5 5.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`;
+    const valSpan = btn.querySelector('.p-select-val');
+
+    const menu = document.createElement('div');
+    menu.className = 'p-select-menu';
+    document.body.appendChild(menu);
+    openSelects.set(root, menu);
+
+    function positionMenu() {
+      const r = btn.getBoundingClientRect();
+      menu.style.left = r.left + 'px';
+      menu.style.width = r.width + 'px';
+      const menuH = Math.min(210, items.length * 32 + 12);
+      const spaceBelow = window.innerHeight - r.bottom - 12;
+      if (spaceBelow < menuH && r.top > menuH + 16) {
+        menu.style.top = (r.top - menuH - 6) + 'px';
+      } else {
+        menu.style.top = (r.bottom + 6) + 'px';
+      }
+    }
+
+    function renderItems() {
+      menu.innerHTML = '';
+      const activeItem = items.find(x => String(x.value) === String(current)) || items[0];
+      if (activeItem) {
+        current = activeItem.value;
+        valSpan.textContent = activeItem.label;
+      }
+      items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'p-select-item' + (String(item.value) === String(current) ? ' selected' : '');
+        div.textContent = item.label;
+        div.addEventListener('click', (e) => {
+          e.stopPropagation();
+          current = item.value;
+          renderItems();
+          root.classList.remove('open');
+          menu.classList.remove('open');
+          onChange(item.value);
+        });
+        menu.appendChild(div);
+      });
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !root.classList.contains('open');
+      closeAllSelects(root);
+      if (willOpen) positionMenu();
+      root.classList.toggle('open', willOpen);
+      menu.classList.toggle('open', willOpen);
+    });
+
+    root.innerHTML = '';
+    root.appendChild(btn);
+    renderItems();
+
+    return {
+      setValue(v) { current = v; renderItems(); },
+      setDisabled(d) {
+        root.classList.toggle('disabled', d);
+        if (d) { root.classList.remove('open'); menu.classList.remove('open'); }
+      }
+    };
+  }
+
+  // === СОСТОЯНИЕ НАСТРОЕК ===
+  const state = {
+    uiLanguage: 'ru',
+    engineMode: 0,
+    screenTargetLang: 'ru',
+    chatTargetLang: 'en',
+    screenHotkey: { modifiers: 1, virtualKey: 0x51, displayText: 'Alt + Q' },
+    chatHotkey: { modifiers: 1, virtualKey: 0x57, displayText: 'Alt + W' },
+    copyTextHotkey: { modifiers: 1, virtualKey: 0x45, displayText: 'Alt + E' },
+    overlayBgMode: 0,
+    useFixedFontSize: false,
+    fontSize: 14,
+    geminiApiKey: '',
+    geminiModel: 'gemini-3.5-flash-lite',
+    customContextInstruction: '',
+    startWithWindows: false
+  };
+
+  let uiLangCtrl, screenLangCtrl, chatLangCtrl, fontSizeCtrl, modelCtrl;
+
+  // === РЕЖИМ ПЕРЕВОДА (ТУРБО / УМНЫЙ) ===
+  const modeTurboBtn = document.getElementById('modeTurboBtn');
+  const modeSmartBtn = document.getElementById('modeSmartBtn');
+  const headerModePill = document.getElementById('headerModePill');
+
+  function updateEngineModeUi() {
+    const isSmart = state.engineMode === 1;
+    modeTurboBtn.classList.toggle('active', !isSmart);
+    modeSmartBtn.classList.toggle('active', isSmart);
+    headerModePill.className = 'mode-live-pill ' + (isSmart ? 'smart' : 'turbo');
+    headerModePill.textContent = isSmart ? tr('pillSmart') : tr('pillTurbo');
+  }
+  modeTurboBtn.addEventListener('click', () => { state.engineMode = 0; updateEngineModeUi(); });
+  modeSmartBtn.addEventListener('click', () => { state.engineMode = 1; updateEngineModeUi(); });
+
+  // === ФОН ПЕРЕВОДА (УМНЫЙ ЛАСТИК / СТЕКЛО / ТОЛЬКО БУКВЫ) ===
+  const bgModeThumb = document.getElementById('bgModeThumb');
+  const bgModeBtns = [...document.querySelectorAll('#bgModeTrack .seg-btn')];
+  const bgTones = ['tone-emerald', 'tone-pearl', 'tone-cyan'];
+
+  function updateBgModeUi() {
+    const idx = Math.max(0, Math.min(2, Number(state.overlayBgMode) || 0));
+    bgModeThumb.style.transform = `translateX(${idx * 100}%)`;
+    bgModeThumb.className = 'seg-thumb ' + bgTones[idx];
+    bgModeBtns.forEach((b, i) => b.classList.toggle('active', i === idx));
+  }
+  bgModeBtns.forEach((b) => b.addEventListener('click', () => {
+    state.overlayBgMode = Number(b.dataset.val);
+    updateBgModeUi();
+  }));
+
+  // === ШРИФТ (АВТО / ФИКС) ===
+  const fontModeThumb = document.getElementById('fontModeThumb');
+  const fontModeBtns = [...document.querySelectorAll('#fontModeTrack .seg-btn')];
+
+  function updateFontModeUi() {
+    const isFixed = !!state.useFixedFontSize;
+    fontModeThumb.style.transform = `translateX(${isFixed ? 100 : 0}%)`;
+    fontModeThumb.className = 'seg-thumb ' + (isFixed ? 'tone-emerald' : 'tone-pearl');
+    fontModeBtns[0].classList.toggle('active', !isFixed);
+    fontModeBtns[1].classList.toggle('active', isFixed);
+    if (fontSizeCtrl) fontSizeCtrl.setDisabled(!isFixed);
+  }
+  fontModeBtns.forEach((b) => b.addEventListener('click', () => {
+    state.useFixedFontSize = b.dataset.val === 'fixed';
+    updateFontModeUi();
+  }));
+
+  // === АВТОЗАПУСК (ПЕРЛАМУТРОВЫЙ ПЕРЕКЛЮЧАТЕЛЬ) ===
+  const autostartSwitch = document.getElementById('autostartSwitch');
+  function updateAutostartUi() {
+    autostartSwitch.classList.toggle('on', !!state.startWithWindows);
+  }
+  document.getElementById('autostartRow').addEventListener('click', () => {
+    state.startWithWindows = !state.startWithWindows;
+    updateAutostartUi();
+  });
+
+  // === ЗАПИСЬ ГОРЯЧИХ КЛАВИШ ===
+  const hkBtns = {
+    screen: document.getElementById('hkScreenBtn'),
+    chat: document.getElementById('hkChatBtn'),
+    copy: document.getElementById('hkCopyBtn')
+  };
+  let recordingKey = null;
+
+  function refreshHotkeyLabels() {
+    hkBtns.screen.textContent = recordingKey === 'screen' ? tr('pressKey') : state.screenHotkey.displayText;
+    hkBtns.chat.textContent   = recordingKey === 'chat'   ? tr('pressKey') : state.chatHotkey.displayText;
+    hkBtns.copy.textContent   = recordingKey === 'copy'   ? tr('pressKey') : state.copyTextHotkey.displayText;
+    Object.entries(hkBtns).forEach(([k, btn]) => btn.classList.toggle('recording', recordingKey === k));
+    document.getElementById('footerHint').textContent =
+      `${state.screenHotkey.displayText}  •  ${state.chatHotkey.displayText}  •  ${state.copyTextHotkey.displayText}`;
+  }
+
+  Object.entries(hkBtns).forEach(([k, btn]) => {
+    btn.addEventListener('click', () => {
+      recordingKey = (recordingKey === k) ? null : k;
+      refreshHotkeyLabels();
+    });
+  });
+
+  function codeToVk(e) {
+    const c = e.code || '';
+    if (/^Key([A-Z])$/.test(c)) return c.charCodeAt(3);
+    if (/^Digit([0-9])$/.test(c)) return 0x30 + Number(c[5]);
+    if (/^F([1-9]|1[0-2])$/.test(c)) return 0x6F + Number(c.slice(1));
+    const map = { Backquote: 0xC0, Minus: 0xBD, Equal: 0xBB, BracketLeft: 0xDB, BracketRight: 0xDD, Slash: 0xBF, Period: 0xBE, Comma: 0xBC };
+    return map[c] || 0;
+  }
+
+  function formatHotkey(mods, vk, code) {
+    let parts = [];
+    if (mods & 2) parts.push('Ctrl');
+    if (mods & 1) parts.push('Alt');
+    if (mods & 4) parts.push('Shift');
+    let keyName = code.replace(/^Key/, '').replace(/^Digit/, '');
+    if (code === 'Backquote') keyName = '`';
+    else if (code === 'Minus') keyName = '-';
+    else if (code === 'Equal') keyName = '=';
+    else if (code === 'BracketLeft') keyName = '[';
+    else if (code === 'BracketRight') keyName = ']';
+    else if (code === 'Slash') keyName = '/';
+    else if (code === 'Period') keyName = '.';
+    else if (code === 'Comma') keyName = ',';
+    parts.push(keyName);
+    return parts.join(' + ');
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!recordingKey) {
+      if (e.key === 'Escape') closeWindowAnimated();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (e.key === 'Escape') {
+      recordingKey = null;
+      refreshHotkeyLabels();
+      return;
+    }
+
+    if (['Alt', 'Control', 'Shift', 'Meta'].includes(e.key)) return;
+
+    let mods = 0;
+    if (e.altKey) mods |= 1;
+    if (e.ctrlKey) mods |= 2;
+    if (e.shiftKey) mods |= 4;
+
+    const vk = codeToVk(e);
+    if (!vk) return;
+    const isFn = vk >= 0x70 && vk <= 0x7B;
+    if (mods === 0 && !isFn) return;
+
+    const binding = { modifiers: mods, virtualKey: vk, displayText: formatHotkey(mods, vk, e.code) };
+    const target = recordingKey;
+    if (target === 'screen') state.screenHotkey = binding;
+    else if (target === 'chat') state.chatHotkey = binding;
+    else if (target === 'copy') state.copyTextHotkey = binding;
+
+    recordingKey = null;
+    refreshHotkeyLabels();
+
+    const btn = hkBtns[target];
+    btn.classList.add('saved-flash');
+    setTimeout(() => btn.classList.remove('saved-flash'), 650);
+  });
+
+  // === КЛЮЧ API И ТЕСТ ===
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const toggleKeyBtn = document.getElementById('toggleKeyBtn');
+  const testKeyBtn = document.getElementById('testKeyBtn');
+  const apiStatus = document.getElementById('apiStatus');
+  const customContextInput = document.getElementById('customContextInput');
+
+  toggleKeyBtn.addEventListener('click', () => {
+    apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+  });
+
+  testKeyBtn.addEventListener('click', () => {
+    testKeyBtn.disabled = true;
+    apiStatus.className = 'api-status';
+    apiStatus.innerHTML = `<span class="spinner"></span><span>${tr('checking')}</span>`;
+    send({ type: 'testKey', apiKey: apiKeyInput.value.trim(), model: state.geminiModel });
+  });
+
+  // === ЗАКРЫТИЕ И СОХРАНЕНИЕ ===
+  function closeWindowAnimated() {
+    document.getElementById('appShell').classList.add('closing');
+    setTimeout(() => send({ type: 'close' }), 150);
+  }
+
+  document.getElementById('closeTopBtn').addEventListener('click', closeWindowAnimated);
+  document.getElementById('cancelBtn').addEventListener('click', closeWindowAnimated);
+
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    const saveBtn = document.getElementById('saveBtn');
+    saveBtn.classList.add('saved');
+    saveBtn.textContent = tr('btnSaved');
+
+    state.geminiApiKey = apiKeyInput.value.trim();
+    state.customContextInstruction = customContextInput.value.trim();
+
+    setTimeout(() => {
+      document.getElementById('appShell').classList.add('closing');
+      setTimeout(() => send({ type: 'save', config: state }), 140);
+    }, 180);
+  });
+
+  // === ПРИЁМ ДАННЫХ ОТ C# ===
+  function applyInitData(data) {
+    Object.assign(state, data.config);
+
+    const uiLangItems = (data.uiLanguages || [{ code: 'ru', name: 'Русский' }, { code: 'en', name: 'English' }]).map(l => ({ value: l.code, label: l.name }));
+    const langItems = (data.languages || []).map(l => ({ value: l.code, label: l.name }));
+    const modelItems = (data.models || []).map(m => ({ value: m.id, label: m.label }));
+    const sizeItems = [12, 13, 14, 15, 16, 18, 20].map(s => ({ value: s, label: s + ' px' }));
+
+    uiLangCtrl     = createSelect('uiLangSelect',     uiLangItems, state.uiLanguage || 'ru', v => { state.uiLanguage = v; applyUiLanguage(); });
+    screenLangCtrl = createSelect('screenLangSelect', langItems, state.screenTargetLang, v => { state.screenTargetLang = v; });
+    chatLangCtrl   = createSelect('chatLangSelect',   langItems, state.chatTargetLang,   v => { state.chatTargetLang = v; });
+    fontSizeCtrl   = createSelect('fontSizeSelect',   sizeItems, Math.round(state.fontSize), v => { state.fontSize = Number(v); });
+    modelCtrl      = createSelect('modelSelect',      modelItems, state.geminiModel,     v => { state.geminiModel = v; });
+
+    apiKeyInput.value = state.geminiApiKey || '';
+    customContextInput.value = state.customContextInstruction || '';
+
+    applyUiLanguage();
+    updateBgModeUi();
+    updateFontModeUi();
+    updateAutostartUi();
+
+    requestAnimationFrame(() => document.getElementById('appShell').classList.add('ready'));
+  }
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (event) => {
+      const msg = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+      if (msg.type === 'init') {
+        applyInitData(msg);
+      } else if (msg.type === 'testResult') {
+        testKeyBtn.disabled = false;
+        apiStatus.className = 'api-status ' + (msg.ok ? 'ok' : 'err');
+        apiStatus.textContent = (msg.ok ? '✓ ' : '✕ ') + msg.message;
+      } else if (msg.type === 'windowState') {
+        updateMaximizeIcon(!!msg.maximized);
+      } else if (msg.type === 'switchTab') {
+        switchTab(Number(msg.tab) || 0);
+      }
+    });
+    send({ type: 'ready' });
+  } else {
+    applyInitData({
+      config: state,
+      uiLanguages: [{ code: 'ru', name: 'Русский' }, { code: 'en', name: 'English' }],
+      languages: [{ code: 'ru', name: 'Русский' }, { code: 'en', name: 'Английский' }],
+      models: [{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (основная)' }]
+    });
+  }
+})();
+</script>
+</body>
+</html>
