@@ -33,6 +33,8 @@ public partial class SettingsWindow : Window
             UiLanguage = UiStrings.Normalize(currentConfig.UiLanguage),
             GeminiApiKey = currentConfig.GeminiApiKey,
             GeminiModel = currentConfig.GeminiModel,
+            XaiApiKey = currentConfig.XaiApiKey,
+            XaiModel = currentConfig.XaiModel,
             EngineMode = currentConfig.EngineMode,
             ScreenSourceLang = "auto",
             ScreenTargetLang = currentConfig.ScreenTargetLang,
@@ -154,12 +156,15 @@ public partial class SettingsWindow : Window
                             fontSize = _workingConfig.FontSize,
                             geminiApiKey = _workingConfig.GeminiApiKey,
                             geminiModel = _workingConfig.GeminiModel,
+                            xaiApiKey = _workingConfig.XaiApiKey,
+                            xaiModel = _workingConfig.XaiModel,
                             customContextInstruction = _workingConfig.CustomContextInstruction,
                             startWithWindows = _workingConfig.StartWithWindows
                         },
                         languages = LanguageCatalog.TargetLanguages.Select(l => new { code = l.Code, name = l.Name }).ToArray(),
                         uiLanguages = UiStrings.SupportedUiLanguages.Select(l => new { code = l.Code, name = l.Name }).ToArray(),
-                        models = LanguageCatalog.GeminiModels.Select(m => new { id = m.Id, label = m.Label }).ToArray()
+                        models = LanguageCatalog.GeminiModels.Select(m => new { id = m.Id, label = m.Label }).ToArray(),
+                        xaiModels = LanguageCatalog.XaiModels.Select(m => new { id = m.Id, label = m.Label }).ToArray()
                     });
                     break;
 
@@ -191,6 +196,15 @@ public partial class SettingsWindow : Window
                     break;
                 }
 
+                case "testXaiKey":
+                {
+                    string key = root.TryGetProperty("apiKey", out var k) ? (k.GetString() ?? "") : "";
+                    string model = root.TryGetProperty("model", out var m) ? (m.GetString() ?? "grok-4.20-non-reasoning") : "grok-4.20-non-reasoning";
+                    var (ok, _, msg) = await _translator.TestXaiConnectionAsync(key, model);
+                    PostToWeb(new { type = "testXaiResult", ok, message = msg });
+                    break;
+                }
+
                 case "save":
                 {
                     if (root.TryGetProperty("config", out var cfgEl))
@@ -211,7 +225,7 @@ public partial class SettingsWindow : Window
         if (el.TryGetProperty("uiLanguage", out var ul) && ul.GetString() is string uls && !string.IsNullOrWhiteSpace(uls))
             _workingConfig.UiLanguage = UiStrings.Normalize(uls);
         if (el.TryGetProperty("engineMode", out var em) && em.TryGetInt32(out int emVal))
-            _workingConfig.EngineMode = emVal == 1 ? TranslationEngineMode.Smart : TranslationEngineMode.Turbo;
+            _workingConfig.EngineMode = (TranslationEngineMode)Math.Clamp(emVal, 0, 2);
         if (el.TryGetProperty("screenTargetLang", out var sl) && sl.GetString() is string sls && !string.IsNullOrWhiteSpace(sls))
             _workingConfig.ScreenTargetLang = sls;
         if (el.TryGetProperty("chatTargetLang", out var cl) && cl.GetString() is string cls && !string.IsNullOrWhiteSpace(cls))
@@ -231,6 +245,10 @@ public partial class SettingsWindow : Window
             _workingConfig.GeminiApiKey = aks.Trim();
         if (el.TryGetProperty("geminiModel", out var gm) && gm.GetString() is string gms && !string.IsNullOrWhiteSpace(gms))
             _workingConfig.GeminiModel = gms;
+        if (el.TryGetProperty("xaiApiKey", out var xk) && xk.GetString() is string xks)
+            _workingConfig.XaiApiKey = xks.Trim();
+        if (el.TryGetProperty("xaiModel", out var xm) && xm.GetString() is string xms && !string.IsNullOrWhiteSpace(xms))
+            _workingConfig.XaiModel = xms.Trim();
         if (el.TryGetProperty("customContextInstruction", out var cc) && cc.GetString() is string ccs)
             _workingConfig.CustomContextInstruction = ccs.Trim();
         if (el.TryGetProperty("startWithWindows", out var sw) && (sw.ValueKind is JsonValueKind.True or JsonValueKind.False))

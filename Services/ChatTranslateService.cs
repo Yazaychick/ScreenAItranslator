@@ -99,7 +99,8 @@ public sealed class ChatTranslateService
             var windowCtx = _smartContext.GetWindowContext(NativeMethods.GetForegroundWindow());
 
             var sw = Stopwatch.StartNew();
-            // В чате Alt+W ВСЕГДА используем мгновенный «Турбо» (~0.25 сек) — без 5-секундных зависаний!
+            // В режиме xAI Grok используем быстрый Grok API; в остальных режимах — мгновенный «Турбо» (~0.25 сек)
+            bool useTurboForChat = config.EngineMode != TranslationEngineMode.XaiGrok;
             string translated = await _translator.TranslateTextAsync(
                 captured,
                 "auto",
@@ -107,7 +108,7 @@ public sealed class ChatTranslateService
                 config,
                 windowCtx,
                 _smartContext,
-                forceTurbo: true);
+                forceTurbo: useTurboForChat);
             sw.Stop();
 
             if (string.IsNullOrWhiteSpace(translated))

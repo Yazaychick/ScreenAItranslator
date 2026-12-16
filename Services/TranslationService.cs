@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -21,10 +22,19 @@ public sealed class TranslationService : IDisposable
 
     public int CachedEntryCount => _cache.Count;
 
+    private const string XaiChatCompletionsEndpoint = "https://api.x.ai/v1/chat/completions";
+
     private static readonly string[] FallbackModels =
     [
         "gemini-3.5-flash-lite",
         "gemini-3.1-flash-lite"
+    ];
+
+    private static readonly string[] XaiFallbackModels =
+    [
+        "grok-4.20-non-reasoning",
+        "grok-4.6",
+        "grok-4.7"
     ];
 
     private static readonly Regex ShortUnitCodeRegex = new(
@@ -84,7 +94,7 @@ public sealed class TranslationService : IDisposable
 
     public void ClearCache() => _cache.Clear();
 
-    public async Task WarmUpAsync(string? geminiApiKey = null)
+    public async Task WarmUpAsync(string? geminiApiKey = null, string? xaiApiKey = null)
     {
         try
         {
@@ -99,6 +109,17 @@ public sealed class TranslationService : IDisposable
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
                 using var req = new HttpRequestMessage(HttpMethod.Head, "https://generativelanguage.googleapis.com/");
+                await _http.SendAsync(req, cts.Token);
+            }
+            catch { }
+        }
+
+        if (!string.IsNullOrWhiteSpace(xaiApiKey))
+        {
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+                using var req = new HttpRequestMessage(HttpMethod.Head, "https://api.x.ai/");
                 await _http.SendAsync(req, cts.Token);
             }
             catch { }
@@ -122,9 +143,14 @@ public sealed class TranslationService : IDisposable
     {
         if (blocks.Count == 0) return;
 
-        bool useTurbo = forceTurbo || config.EngineMode == TranslationEngineMode.Turbo || string.IsNullOrWhiteSpace(config.GeminiApiKey);
+        bool useXai = !forceTurbo && config.EngineMode == TranslationEngineMode.XaiGrok;
+        if (useXai && string.IsNullOrWhiteSpace(config.GetEffectiveXaiApiKey()))
+            throw new InvalidOperationException("xAI API key is missing. Add xai_api_key in Settings or config.json.");
+
+        bool useTurbo = !useXai && (forceTurbo || config.EngineMode == TranslationEngineMode.Turbo || string.IsNullOrWhiteSpace(config.GeminiApiKey));
         string smartCtxKey = windowContext is not null ? windowContext.AppKey : "";
-        string smartPrefix = $"G:{config.GeminiModel}:{smartCtxKey}";
+        string xaiModelId = string.IsNullOrWhiteSpace(config.XaiModel) ? "grok-4.20-non-reasoning" : config.XaiModel.Trim();
+        string smartPrefix = useXai ? $"X:{xaiModelId}:{smartCtxKey}" : $"G:{config.GeminiModel}:{smartCtxKey}";
         string prefix = useTurbo ? "T" : smartPrefix;
 
         var uncached = new List<TextOverlayBlock>();
@@ -229,7 +255,10 @@ public sealed class TranslationService : IDisposable
                         await gate.WaitAsync(ct);
                         try
                         {
-                            await TranslateBlocksGeminiIndexedAsync(chunk, sourceLang, targetLang, config, contextBlock, prefix, ct);
+                            if (useXai)
+                                await TranslateBlocksXaiIndexedAsync(chunk, sourceLang, targetLang, config, contextBlock, prefix, ct);
+                            else
+                                await TranslateBlocksGeminiIndexedAsync(chunk, sourceLang, targetLang, config, contextBlock, prefix, ct);
                         }
                         finally { gate.Release(); }
                     });
@@ -237,7 +266,10 @@ public sealed class TranslationService : IDisposable
                 }
                 else
                 {
-                    await TranslateBlocksGeminiIndexedAsync(uncached, sourceLang, targetLang, config, contextBlock, prefix, ct);
+                    if (useXai)
+                        await TranslateBlocksXaiIndexedAsync(uncached, sourceLang, targetLang, config, contextBlock, prefix, ct);
+                    else
+                        await TranslateBlocksGeminiIndexedAsync(uncached, sourceLang, targetLang, config, contextBlock, prefix, ct);
                 }
 
                 Interlocked.Exchange(ref geminiFinished, 1);
@@ -254,6 +286,12 @@ public sealed class TranslationService : IDisposable
                 Interlocked.Exchange(ref geminiFinished, 1);
                 try { draftCts.Cancel(); } catch { }
                 throw;
+            }
+            catch (HttpRequestException ex) when (useXai && (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests))
+            {
+                Interlocked.Exchange(ref geminiFinished, 1);
+                try { draftCts.Cancel(); } catch { }
+                throw new InvalidOperationException(SimplifyError(ex.Message, "xAI"), ex);
             }
             catch
             {
@@ -474,6 +512,93 @@ public sealed class TranslationService : IDisposable
     }
 
     /// <summary>
+    /// Indexed JSON batch translation via xAI Grok (OpenAI-compatible /v1/chat/completions).
+    /// </summary>
+    private async Task TranslateBlocksXaiIndexedAsync(
+        List<TextOverlayBlock> blocks,
+        string sourceLang,
+        string targetLang,
+        AppConfig config,
+        string contextBlock,
+        string cachePrefix,
+        CancellationToken ct)
+    {
+        var targetName = LanguageCatalog.GetEnglishName(targetLang);
+        var sourceHint = sourceLang == "auto" ? "any foreign language" : LanguageCatalog.GetEnglishName(sourceLang);
+
+        var inputMap = new Dictionary<string, string>(blocks.Count);
+        var btnKeys = new List<string>();
+        int totalSrcChars = 0;
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            string id = i.ToString();
+            string src = blocks[i].SourceText.Trim();
+            inputMap[id] = src;
+            totalSrcChars += src.Length;
+            if (blocks[i].IsButtonLike) btnKeys.Add(id);
+        }
+
+        string btnNote = btnKeys.Count > 0 ? $"Short UI buttons: [{string.Join(",", btnKeys)}]. " : "";
+        string ctxCompact = string.IsNullOrWhiteSpace(contextBlock) ? "" : contextBlock.Trim() + "\n";
+
+        string prompt =
+            $"{ctxCompact}Translate JSON values from {sourceHint} to natural {targetName}. {btnNote}" +
+            "Keep brands/existing target text unchanged, no extra periods on labels. Return ONLY a JSON object with the exact same keys:\n" +
+            JsonSerializer.Serialize(inputMap);
+
+        int maxTokens = Math.Clamp(totalSrcChars * 2 + 160, 160, 1000);
+
+        var raw = await ExecuteXaiChatCompletionAsync(
+            config,
+            content: prompt,
+            expectJsonObject: true,
+            ct: ct,
+            timeoutSeconds: Math.Clamp(8.0 + blocks.Count * 0.25, 8.0, 14.0),
+            maxTokens: maxTokens);
+
+        var cleaned = StripJsonFences(raw);
+        using var doc = JsonDocument.Parse(cleaned);
+
+        if (doc.RootElement.ValueKind == JsonValueKind.Object)
+        {
+            for (int i = 0; i < blocks.Count; i++)
+            {
+                if (doc.RootElement.TryGetProperty(i.ToString(), out var val) && val.ValueKind == JsonValueKind.String)
+                {
+                    var tr = NormalizeTypography(val.GetString() ?? string.Empty, blocks[i].IsAllCaps);
+                    if (!string.IsNullOrWhiteSpace(tr))
+                    {
+                        _cache.Put($"{cachePrefix}|{sourceLang}|{targetLang}|{blocks[i].SourceText.Trim()}", tr);
+                        blocks[i].TranslatedText = IsMeaningfulTranslation(blocks[i].SourceText.Trim(), tr, targetLang) ? tr : string.Empty;
+                    }
+                }
+            }
+        }
+        else if (doc.RootElement.ValueKind == JsonValueKind.Array)
+        {
+            int idx = 0;
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                if (idx >= blocks.Count) break;
+                if (el.ValueKind == JsonValueKind.String)
+                {
+                    var tr = NormalizeTypography(el.GetString() ?? string.Empty, blocks[idx].IsAllCaps);
+                    if (!string.IsNullOrWhiteSpace(tr))
+                    {
+                        _cache.Put($"{cachePrefix}|{sourceLang}|{targetLang}|{blocks[idx].SourceText.Trim()}", tr);
+                        blocks[idx].TranslatedText = IsMeaningfulTranslation(blocks[idx].SourceText.Trim(), tr, targetLang) ? tr : string.Empty;
+                    }
+                }
+                idx++;
+            }
+        }
+        else
+        {
+            throw new InvalidOperationException("Unexpected JSON structure from xAI Grok");
+        }
+    }
+
+    /// <summary>
     /// Короткий фоновый анализ сцены (1 раз на новое окно): возвращает и описание жанра, и стиль шрифта!
     /// </summary>
     public async Task<(string Summary, string StyleTag)> SummarizeSceneContextAsync(
@@ -482,7 +607,8 @@ public sealed class TranslationService : IDisposable
         AppConfig config,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(config.GeminiApiKey))
+        bool useXai = config.EngineMode == TranslationEngineMode.XaiGrok;
+        if (useXai ? string.IsNullOrWhiteSpace(config.GetEffectiveXaiApiKey()) : string.IsNullOrWhiteSpace(config.GeminiApiKey))
             return (string.Empty, string.Empty);
 
         string prompt =
@@ -490,15 +616,23 @@ public sealed class TranslationService : IDisposable
             "Return ONLY a JSON object: {\"summary\":\"one concise sentence <=18 words about game/app genre and translation tone\", \"style\":\"one of: modern, roblox, scifi, fantasy, pixel, comic, code\"}.";
 
         var base64 = Convert.ToBase64String(smallJpeg);
-        var raw = await ExecuteGeminiSingleAsync(
-            config,
-            partsFactory: () => new object[]
-            {
-                new { text = prompt },
-                new { inline_data = new { mime_type = "image/jpeg", data = base64 } }
-            },
-            jsonMime: true,
-            ct);
+        string raw = useXai
+            ? await ExecuteXaiChatCompletionAsync(
+                config,
+                content: BuildOpenAiMultimodalContent(prompt, base64, "image/jpeg", detail: "low"),
+                expectJsonObject: true,
+                ct: ct,
+                timeoutSeconds: 10.0,
+                maxTokens: 160)
+            : await ExecuteGeminiSingleAsync(
+                config,
+                partsFactory: () => new object[]
+                {
+                    new { text = prompt },
+                    new { inline_data = new { mime_type = "image/jpeg", data = base64 } }
+                },
+                jsonMime: true,
+                ct);
 
         try
         {
@@ -523,7 +657,8 @@ public sealed class TranslationService : IDisposable
         CancellationToken ct = default)
     {
         var list = new List<TextOverlayBlock>();
-        if (string.IsNullOrWhiteSpace(config.GeminiApiKey))
+        bool useXai = config.EngineMode == TranslationEngineMode.XaiGrok;
+        if (useXai ? string.IsNullOrWhiteSpace(config.GetEffectiveXaiApiKey()) : string.IsNullOrWhiteSpace(config.GeminiApiKey))
             return list;
 
         var targetName = LanguageCatalog.GetEnglishName(targetLang);
@@ -533,15 +668,23 @@ public sealed class TranslationService : IDisposable
             "Return ONLY a JSON array: [{\"t\":\"translated text\",\"b\":[ymin,xmin,ymax,xmax]}] with integer coordinates 0..1000. If none, return [].";
 
         var base64 = Convert.ToBase64String(jpegBytes);
-        var raw = await ExecuteGeminiSingleAsync(
-            config,
-            partsFactory: () => new object[]
-            {
-                new { text = prompt },
-                new { inline_data = new { mime_type = "image/jpeg", data = base64 } }
-            },
-            jsonMime: true,
-            ct);
+        string raw = useXai
+            ? await ExecuteXaiChatCompletionAsync(
+                config,
+                content: BuildOpenAiMultimodalContent(prompt, base64, "image/jpeg", detail: "high"),
+                expectJsonObject: false,
+                ct: ct,
+                timeoutSeconds: 16.0,
+                maxTokens: 1200)
+            : await ExecuteGeminiSingleAsync(
+                config,
+                partsFactory: () => new object[]
+                {
+                    new { text = prompt },
+                    new { inline_data = new { mime_type = "image/jpeg", data = base64 } }
+                },
+                jsonMime: true,
+                ct);
 
         var cleaned = StripJsonFences(raw);
         using var doc = JsonDocument.Parse(cleaned);
@@ -606,8 +749,13 @@ public sealed class TranslationService : IDisposable
         var trimmed = text.Trim();
         if (string.IsNullOrEmpty(trimmed)) return string.Empty;
 
-        bool useTurbo = forceTurbo || config.EngineMode == TranslationEngineMode.Turbo || string.IsNullOrWhiteSpace(config.GeminiApiKey);
-        string cacheKey = $"{(useTurbo ? "T" : "G:" + config.GeminiModel)}|{sourceLang}|{targetLang}|{trimmed}";
+        bool useXai = !forceTurbo && config.EngineMode == TranslationEngineMode.XaiGrok;
+        if (useXai && string.IsNullOrWhiteSpace(config.GetEffectiveXaiApiKey()))
+            throw new InvalidOperationException("xAI API key is missing. Add xai_api_key in Settings or config.json.");
+
+        bool useTurbo = !useXai && (forceTurbo || config.EngineMode == TranslationEngineMode.Turbo || string.IsNullOrWhiteSpace(config.GeminiApiKey));
+        string xaiModelId = string.IsNullOrWhiteSpace(config.XaiModel) ? "grok-4.20-non-reasoning" : config.XaiModel.Trim();
+        string cacheKey = $"{(useTurbo ? "T" : (useXai ? "X:" + xaiModelId : "G:" + config.GeminiModel))}|{sourceLang}|{targetLang}|{trimmed}";
 
         if (_cache.TryGet(cacheKey, out var cached))
             return cached;
@@ -630,11 +778,31 @@ public sealed class TranslationService : IDisposable
                 $"Translate this chat/input message from {sourceHint} into natural, casual {targetName} (like a real native gamer/friend). " +
                 $"Output ONLY the translation without quotes:\n{trimmed}";
 
-            translated = await ExecuteGeminiSingleAsync(
-                config,
-                partsFactory: () => new object[] { new { text = prompt } },
-                jsonMime: false,
-                ct);
+            if (useXai)
+            {
+                try
+                {
+                    translated = await ExecuteXaiChatCompletionAsync(
+                        config,
+                        content: prompt,
+                        expectJsonObject: false,
+                        ct: ct,
+                        timeoutSeconds: 10.0,
+                        maxTokens: Math.Clamp(trimmed.Length * 2 + 120, 120, 600));
+                }
+                catch (HttpRequestException ex)
+                {
+                    throw new InvalidOperationException(SimplifyError(ex.Message, "xAI"), ex);
+                }
+            }
+            else
+            {
+                translated = await ExecuteGeminiSingleAsync(
+                    config,
+                    partsFactory: () => new object[] { new { text = prompt } },
+                    jsonMime: false,
+                    ct);
+            }
 
             if (smartContext is not null && windowContext is not null && !string.IsNullOrWhiteSpace(translated))
                 smartContext.RecordTranslation(windowContext.AppKey, trimmed, translated, isShortTerm: false);
@@ -644,6 +812,38 @@ public sealed class TranslationService : IDisposable
             _cache.Put(cacheKey, translated);
 
         return translated;
+    }
+
+    /// <summary>
+    /// Directly translates a clipboard/screenshot image via xAI Grok multimodal chat completions.
+    /// </summary>
+    public async Task<string> TranslateImageWithXaiAsync(
+        byte[] imageBytes,
+        string mimeType,
+        string sourceLang,
+        string targetLang,
+        AppConfig config,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(config.GetEffectiveXaiApiKey()))
+            throw new InvalidOperationException("xAI API key is missing. Add xai_api_key in Settings or config.json.");
+
+        var targetName = LanguageCatalog.GetEnglishName(targetLang);
+        var sourceHint = sourceLang == "auto" ? "any foreign language" : LanguageCatalog.GetEnglishName(sourceLang);
+        string prompt =
+            $"Read all visible text in this screenshot/image and translate it from {sourceHint} into natural {targetName}. " +
+            "Return ONLY the translated text preserving line breaks, with no extra commentary.";
+
+        string safeMime = string.IsNullOrWhiteSpace(mimeType) ? "image/jpeg" : mimeType;
+        string base64 = Convert.ToBase64String(imageBytes);
+
+        return await ExecuteXaiChatCompletionAsync(
+            config,
+            content: BuildOpenAiMultimodalContent(prompt, base64, safeMime, detail: "high"),
+            expectJsonObject: false,
+            ct: ct,
+            timeoutSeconds: 16.0,
+            maxTokens: 1200);
     }
 
     /// <summary>
@@ -897,6 +1097,223 @@ public sealed class TranslationService : IDisposable
         return sb.ToString().Trim();
     }
 
+    public async Task<(bool Ok, long LatencyMs, string Message)> TestXaiConnectionAsync(
+        string apiKey,
+        string model,
+        CancellationToken ct = default)
+    {
+        string effectiveKey = !string.IsNullOrWhiteSpace(apiKey)
+            ? apiKey.Trim()
+            : (Environment.GetEnvironmentVariable("XAI_API_KEY")?.Trim() ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(effectiveKey))
+            return (false, 0, "Введите ключ xAI API (или задайте XAI_API_KEY)");
+
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            string targetModel = string.IsNullOrWhiteSpace(model) ? "grok-4.20-non-reasoning" : model.Trim();
+            _modelCooldownUntil.TryRemove("xai:" + targetModel, out _);
+
+            var testCfg = new AppConfig
+            {
+                XaiApiKey = effectiveKey,
+                XaiModel = targetModel,
+                EngineMode = TranslationEngineMode.XaiGrok
+            };
+
+            var res = await ExecuteXaiChatCompletionAsync(
+                testCfg,
+                content: "Translate to Russian (only one word): Hello",
+                expectJsonObject: false,
+                ct: ct,
+                timeoutSeconds: 15.0,
+                maxTokens: 24,
+                bypassCooldown: true);
+
+            sw.Stop();
+            return !string.IsNullOrWhiteSpace(res)
+                ? (true, sw.ElapsedMilliseconds, $"Подключено ({targetModel}) • {sw.ElapsedMilliseconds} мс")
+                : (false, sw.ElapsedMilliseconds, "Пустой ответ от xAI API");
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            return (false, sw.ElapsedMilliseconds, SimplifyError(ex.Message, "xAI"));
+        }
+    }
+
+    private static object[] BuildOpenAiMultimodalContent(string prompt, string base64Image, string mimeType = "image/jpeg", string detail = "high") =>
+    [
+        new { type = "text", text = prompt },
+        new
+        {
+            type = "image_url",
+            image_url = new
+            {
+                url = $"data:{mimeType};base64,{base64Image}",
+                detail
+            }
+        }
+    ];
+
+    private async Task<string> ExecuteXaiChatCompletionAsync(
+        AppConfig config,
+        object content,
+        bool expectJsonObject,
+        CancellationToken ct,
+        double timeoutSeconds = 10.0,
+        int? maxTokens = null,
+        bool bypassCooldown = false)
+    {
+        string apiKey = config.GetEffectiveXaiApiKey();
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new InvalidOperationException("xAI API key is missing. Add xai_api_key in Settings or config.json.");
+
+        var modelsToTry = new List<string>();
+        if (!string.IsNullOrWhiteSpace(config.XaiModel))
+            modelsToTry.Add(config.XaiModel.Trim());
+
+        foreach (var fb in XaiFallbackModels)
+        {
+            if (!modelsToTry.Contains(fb, StringComparer.OrdinalIgnoreCase))
+                modelsToTry.Add(fb);
+        }
+
+        if (!bypassCooldown && modelsToTry.All(m => _modelCooldownUntil.TryGetValue("xai:" + m, out var u) && DateTime.UtcNow < u))
+        {
+            foreach (var m in modelsToTry)
+                _modelCooldownUntil.TryRemove("xai:" + m, out _);
+        }
+
+        Exception? lastError = null;
+        int attempts = 0;
+
+        foreach (var model in modelsToTry)
+        {
+            if (attempts >= 2) break;
+            ct.ThrowIfCancellationRequested();
+
+            string coolKey = "xai:" + model;
+            if (!bypassCooldown && _modelCooldownUntil.TryGetValue(coolKey, out var until) && DateTime.UtcNow < until && modelsToTry.Count > 1)
+                continue;
+
+            attempts++;
+            try
+            {
+                using var perCallCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                perCallCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+
+                return await SendXaiChatCompletionAsync(apiKey, model, content, expectJsonObject, maxTokens, perCallCts.Token);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest && expectJsonObject)
+            {
+                // Some models/configs may reject response_format json_object; retry cleanly without response_format.
+                try
+                {
+                    using var retryCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    retryCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+                    return await SendXaiChatCompletionAsync(apiKey, model, content, expectJsonObject: false, maxTokens, retryCts.Token);
+                }
+                catch (Exception retryEx)
+                {
+                    lastError = retryEx;
+                }
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                throw;
+            }
+            catch (HttpRequestException ex) when (
+                ex.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway or HttpStatusCode.TooManyRequests or HttpStatusCode.NotFound)
+            {
+                _modelCooldownUntil[coolKey] = DateTime.UtcNow.AddMinutes(ex.StatusCode == HttpStatusCode.TooManyRequests ? 1 : 4);
+                lastError = ex;
+                continue;
+            }
+            catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                _modelCooldownUntil[coolKey] = DateTime.UtcNow.AddMinutes(2);
+                lastError = new TimeoutException("Таймаут: сервер xAI не ответил вовремя", ex);
+                continue;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastError = ex;
+                break;
+            }
+        }
+
+        throw lastError ?? new InvalidOperationException("Не удалось получить ответ от xAI API.");
+    }
+
+    private async Task<string> SendXaiChatCompletionAsync(
+        string apiKey,
+        string model,
+        object content,
+        bool expectJsonObject,
+        int? maxTokens,
+        CancellationToken ct)
+    {
+        var payload = new Dictionary<string, object>
+        {
+            ["model"] = model,
+            ["temperature"] = 0.0,
+            ["messages"] = new object[]
+            {
+                new
+                {
+                    role = "user",
+                    content
+                }
+            }
+        };
+
+        if (expectJsonObject)
+            payload["response_format"] = new { type = "json_object" };
+        if (maxTokens is > 0)
+            payload["max_tokens"] = maxTokens.Value;
+
+        var jsonBody = JsonSerializer.Serialize(payload);
+        using var req = new HttpRequestMessage(HttpMethod.Post, XaiChatCompletionsEndpoint)
+        {
+            Content = new StringContent(jsonBody, Encoding.UTF8, "application/json")
+        };
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+        using var resp = await _http.SendAsync(req, ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+
+        if (!resp.IsSuccessStatusCode)
+            throw new HttpRequestException(ExtractApiError(body, resp.StatusCode), null, resp.StatusCode);
+
+        using var doc = JsonDocument.Parse(body);
+        if (!doc.RootElement.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0)
+            return string.Empty;
+        if (!choices[0].TryGetProperty("message", out var msg) || !msg.TryGetProperty("content", out var contentEl))
+            return string.Empty;
+
+        if (contentEl.ValueKind == JsonValueKind.String)
+            return (contentEl.GetString() ?? string.Empty).Trim();
+
+        if (contentEl.ValueKind == JsonValueKind.Array)
+        {
+            var sb = new StringBuilder();
+            foreach (var part in contentEl.EnumerateArray())
+            {
+                if (part.TryGetProperty("text", out var txt) && txt.ValueKind == JsonValueKind.String)
+                    sb.Append(txt.GetString());
+            }
+            return sb.ToString().Trim();
+        }
+
+        return string.Empty;
+    }
+
     private static string? GetOptimalThinkingLevel(string model)
     {
         var m = model.ToLowerInvariant();
@@ -941,24 +1358,33 @@ public sealed class TranslationService : IDisposable
         try
         {
             using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("error", out var err) && err.TryGetProperty("message", out var msg))
-                return $"{(int)code}: {msg.GetString()}";
+            if (doc.RootElement.TryGetProperty("error", out var err))
+            {
+                if (err.ValueKind == JsonValueKind.String)
+                    return $"{(int)code}: {err.GetString()}";
+                if (err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var msg))
+                    return $"{(int)code}: {msg.GetString()}";
+            }
+            if (doc.RootElement.TryGetProperty("message", out var topMsg) && topMsg.ValueKind == JsonValueKind.String)
+                return $"{(int)code}: {topMsg.GetString()}";
         }
         catch { }
         return $"HTTP {(int)code}";
     }
 
-    private static string SimplifyError(string raw)
+    private static string SimplifyError(string raw, string provider = "Google")
     {
-        if (raw.Contains("401") || raw.Contains("403") || raw.Contains("API_KEY_INVALID"))
-            return "Неверный ключ API";
-        if (raw.Contains("429"))
-            return "Превышен лимит запросов (429)";
-        if (raw.Contains("503"))
-            return "Сервер Google перегружен (503)";
+        if (raw.Contains("401") || raw.Contains("403") || raw.Contains("API_KEY_INVALID") || raw.Contains("Incorrect API key", StringComparison.OrdinalIgnoreCase))
+            return $"Неверный ключ {provider} API (401/403)";
+        if (raw.Contains("404") || raw.Contains("model_not_found", StringComparison.OrdinalIgnoreCase))
+            return $"Модель {provider} не найдена (404) — проверьте имя модели";
+        if (raw.Contains("429") || raw.Contains("rate limit", StringComparison.OrdinalIgnoreCase))
+            return $"Превышен лимит запросов {provider} (429)";
+        if (raw.Contains("503") || raw.Contains("502"))
+            return $"Сервер {provider} временно перегружен";
         if (raw.Contains("canceled", StringComparison.OrdinalIgnoreCase) || raw.Contains("Таймаут"))
-            return "Таймаут — сервер Google тормозит, попробуй ещё раз";
-        return raw.Length > 70 ? raw[..70] + "..." : raw;
+            return $"Таймаут — сервер {provider} не ответил вовремя";
+        return raw.Length > 75 ? raw[..75] + "..." : raw;
     }
 
     private static bool ShouldSkipTranslation(string text, string targetLang)

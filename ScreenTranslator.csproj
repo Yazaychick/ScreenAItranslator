@@ -12,8 +12,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>ScreenTranslator</AssemblyName>
     <RootNamespace>ScreenTranslator</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>ScreenTranslator</Authors>
+    <DefaultItemExcludes>$(DefaultItemExcludes);GitHubRelease\**;Ready\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

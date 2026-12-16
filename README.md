@@ -1,8 +1,8 @@
 # ScreenTranslator
 
-**Лёгкий и быстрый экранный переводчик для Windows 10/11 и игр** — переводит любую область экрана прямо поверх оригинального текста, переводит твои сообщения в чате по одной кнопке и копирует текст с любых картинок и окон.
+**Лёгкий и быстрый экранный переводчик для Windows 10/11 и игр** — переводит любую область экрана прямо поверх оригинального текста, переводит твои сообщения в чате по одной кнопке и копирует текст с любых картинок и окон. Поддерживает **xAI Grok** (`api.x.ai`: `Grok 4.20 Fast`, `Grok 4.7` и др. для быстрого перевода текста и Vision OCR), **Google Gemini** и мгновенный режим **Турбо**.
 
-*A lightweight, anti-cheat-safe screen translator, instant chat translator, and screen OCR tool for Windows 10/11 & games.*
+*A lightweight, anti-cheat-safe screen translator, instant chat translator, and screen OCR tool for Windows 10/11 & games — powered by **xAI Grok** (`api.x.ai`, supporting `Grok 4.20 Fast`, `Grok 4.7`, etc. for fast text & Vision OCR translation), Google Gemini, and zero-key Turbo mode.*
 
 ---
 
@@ -21,9 +21,10 @@
 - **`Alt + E` — Копировать текст с экрана (Screen OCR Copy)**
   Выдели любую область с текстом (картинка, видео, защищённое окно, игра) — распознанный текст за ~20 мс скопируется в буфер обмена.
 
-- **Два движка перевода**
+- **Три движка перевода / Three Translation Engines**
   - **⚡ Турбо (по умолчанию)** — мгновенный пакетный перевод без ключа API и без лимитов + постоянный локальный кэш (повторные фразы переводятся за 0 мс).
   - **✦ Умный ИИ (Google Gemini)** — понимает контекст окна, память диалога, игровой сленг и поддерживает своё пользовательское правило.
+  - **𝕏 xAI Grok (`api.x.ai`)** — нативная интеграция с OpenAI-совместимым API xAI (`Grok 4.20 Fast`, `Grok 4.7`, `Grok 4.6`, `Grok 4.20 Reasoning`, `Grok 4.1 Fast`): быстрый пакетный перевод текста, перевод чата (`Alt + W`) и мультимодальный Vision OCR по скриншотам.
 
 - **Минимальная нагрузка**
   - ~80 МБ ОЗУ в трее, **0% нагрузки на видеокарту**.
@@ -34,9 +35,15 @@
 ## Быстрый старт / Quick Start
 
 ### Скачать готовую сборку (Releases)
-1. Скачай архив `ScreenTranslator-v1.0.0-win-x64.zip` из раздела **Releases**.
+1. Скачай архив `ScreenTranslator-v1.1.0-win-x64.zip` (или последнюю версию) из раздела **Releases**.
 2. Распакуй в любую удобную папку и запусти `ScreenTranslator.exe`.
-3. Приложение свернётся в системный трей (возле часов). Нажми правой кнопкой по иконке → **Настройки**, чтобы настроить языки, горячие клавиши или вставить свой ключ Google AI Studio (необязательно — режим **Турбо** работает сразу).
+3. Приложение свернётся в системный трей (возле часов). Нажми правой кнопкой по иконке → **Настройки**, чтобы настроить языки, горячие клавиши или подключить **xAI Grok** / **Google Gemini** (необязательно — режим **Турбо** работает сразу).
+
+### Настройка xAI Grok / xAI Grok Setup
+1. Получи API-ключ в консоли [console.x.ai](https://console.x.ai) (или задай системную переменную среды `XAI_API_KEY`).
+2. Открой **Настройки** (ПКМ по иконке в трее) → вкладка **Основное / General** → выбери движок **𝕏 xAI Grok**.
+3. Перейди на вкладку **ИИ и ключ / AI & API Key**, вставь свой ключ в поле **xAI Grok API ключ**, выбери модель из списка (`grok-4.20-non-reasoning` по умолчанию, `grok-4.7`, `grok-4.6` и др.) и нажми встроенную кнопку **Тест / Test**, чтобы проверить соединение и задержку.
+4. Нажми **Сохранить / Save** (либо укажи `"EngineMode": 2`, `"xai_api_key"` и `"xai_model"` напрямую в `config.json`).
 
 ### Требования / Requirements
 - **Windows 10 (19041+) / Windows 11** (x64)
@@ -51,8 +58,8 @@
 Требуется [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
 
 ```powershell
-git clone https://github.com/<your-username>/screen-translator.git
-cd screen-translator
+git clone https://github.com/Yazaychick/ScreenAItranslator.git
+cd ScreenAItranslator
 dotnet publish ScreenTranslator.csproj -c Release -r win-x64 --no-self-contained -o Ready
 ```
 
@@ -75,8 +82,8 @@ dotnet publish ScreenTranslator.csproj -c Release -r win-x64 --no-self-contained
 
 ## Конфиденциальность / Privacy
 
-- Файл `config.json` (включая ваш личный ключ Gemini API, если вы его добавили) хранится **только локально** рядом с `ScreenTranslator.exe` и исключён из репозитория через `.gitignore`.
-- Распознавание текста (OCR) выполняется **полностью локально** на вашем ПК (Windows OCR + RapidOCR PP-OCRv5).
+- Файл `config.json` (включая ваши личные ключи `xai_api_key` и `GeminiApiKey`, если вы их добавили) хранится **только локально** рядом с `ScreenTranslator.exe` и исключён из репозитория через `.gitignore` (также поддерживается переменная среды `XAI_API_KEY`).
+- Распознавание текста (OCR) выполняется **полностью локально** на вашем ПК (Windows OCR + RapidOCR PP-OCRv5), а изображения отправляются в Vision API (xAI Grok / Gemini) только при мультимодальном фоллбеке или анализе контекста сцены.
 
 ## Лицензия / License
 

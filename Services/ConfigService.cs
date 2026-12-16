@@ -55,6 +55,9 @@ public sealed class ConfigService
                     cfg.OverlayOpacity = Math.Clamp(cfg.OverlayOpacity, 0.35, 0.96);
                     if (string.IsNullOrWhiteSpace(cfg.GeminiModel) || cfg.GeminiModel.Contains("gemini-3-flash", StringComparison.OrdinalIgnoreCase))
                         cfg.GeminiModel = "gemini-3.5-flash-lite";
+                    if (string.IsNullOrWhiteSpace(cfg.XaiModel) || cfg.XaiModel.StartsWith("grok-2", StringComparison.OrdinalIgnoreCase))
+                        cfg.XaiModel = "grok-4.20-non-reasoning";
+                    cfg.XaiApiKey ??= string.Empty;
                     cfg.StartWithWindows = IsAutostartEnabled();
                     return cfg;
                 }

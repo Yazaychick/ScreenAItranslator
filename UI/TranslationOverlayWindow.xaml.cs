@@ -377,7 +377,7 @@ public partial class TranslationOverlayWindow : Window
                     forceTurbo: false,
                     ct: ct);
             }
-            else if (!string.IsNullOrWhiteSpace(config.GeminiApiKey))
+            else if (config.HasActiveVisionKey)
             {
                 using var visionBmp = _capture.CaptureRegion(_watchPhysicalRect);
                 var jpeg = _capture.EncodeJpeg(visionBmp, maxDimension: 1280, quality: 80L);
@@ -424,9 +424,9 @@ public partial class TranslationOverlayWindow : Window
             }
 
             // Тихий 1-разовый фоновый анализ сцены запускаем ПОСЛЕ показа перевода и ТОЛЬКО для незнакомых окон
-            if (config.EngineMode == TranslationEngineMode.Smart &&
+            if (config.IsAiMode &&
                 _windowContext is not null &&
-                !string.IsNullOrWhiteSpace(config.GeminiApiKey) &&
+                config.HasActiveVisionKey &&
                 !_fontStyles.IsKnownApp(_windowContext))
             {
                 using var ctxBmp = _capture.CaptureRegion(_watchPhysicalRect);

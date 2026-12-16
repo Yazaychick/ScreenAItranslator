@@ -25,6 +25,7 @@ public partial class App : System.Windows.Application
     private Forms.NotifyIcon? _trayIcon;
     private Forms.ToolStripMenuItem? _turboMenuItem;
     private Forms.ToolStripMenuItem? _smartMenuItem;
+    private Forms.ToolStripMenuItem? _grokMenuItem;
     private Forms.ToolStripMenuItem? _screenActionMenuItem;
     private Forms.ToolStripMenuItem? _chatActionMenuItem;
     private Forms.ToolStripMenuItem? _copyActionMenuItem;
@@ -90,7 +91,7 @@ public partial class App : System.Windows.Application
 
         // Фоновый прогрев нейросети RapidOCR и сетевых соединений, чтобы первый Alt+Q сработал мгновенно
         _ocrService.WarmUpInBackground();
-        _ = _translationService.WarmUpAsync(_config.GeminiApiKey);
+        _ = _translationService.WarmUpAsync(_config.GeminiApiKey, _config.GetEffectiveXaiApiKey());
 
         _toast.ShowMessage($"{UiStrings.Get(_config.UiLanguage, "toast_ready")} • {_config.ScreenHotkey.DisplayText}", false, 2400);
     }
@@ -347,6 +348,7 @@ public partial class App : System.Windows.Application
 
         _turboMenuItem = new Forms.ToolStripMenuItem("", null, (_, _) => SwitchEngineMode(TranslationEngineMode.Turbo));
         _smartMenuItem = new Forms.ToolStripMenuItem("", null, (_, _) => SwitchEngineMode(TranslationEngineMode.Smart));
+        _grokMenuItem = new Forms.ToolStripMenuItem("", null, (_, _) => SwitchEngineMode(TranslationEngineMode.XaiGrok));
 
         _settingsMenuItem = new Forms.ToolStripMenuItem("", null, (_, _) => OpenSettings());
         _exitMenuItem = new Forms.ToolStripMenuItem("", null, (_, _) => Shutdown());
@@ -357,6 +359,7 @@ public partial class App : System.Windows.Application
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_turboMenuItem);
         menu.Items.Add(_smartMenuItem);
+        menu.Items.Add(_grokMenuItem);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(_settingsMenuItem);
         menu.Items.Add(_exitMenuItem);
@@ -386,6 +389,11 @@ public partial class App : System.Windows.Application
             _smartMenuItem.Text = UiStrings.Get(lang, "tray_mode_smart");
             _smartMenuItem.Checked = _config.EngineMode == TranslationEngineMode.Smart;
         }
+        if (_grokMenuItem is not null)
+        {
+            _grokMenuItem.Text = UiStrings.Get(lang, "tray_mode_grok");
+            _grokMenuItem.Checked = _config.EngineMode == TranslationEngineMode.XaiGrok;
+        }
         if (_screenActionMenuItem is not null)
             _screenActionMenuItem.Text = $"{UiStrings.Get(lang, "tray_translate_area")} ({_config.ScreenHotkey.DisplayText})";
         if (_chatActionMenuItem is not null)
@@ -403,7 +411,13 @@ public partial class App : System.Windows.Application
         _config.EngineMode = mode;
         _configService.Save(_config);
         RefreshTrayMenuState();
-        _toast?.ShowMessage(UiStrings.Get(_config.UiLanguage, mode == TranslationEngineMode.Turbo ? "toast_mode_turbo" : "toast_mode_smart"));
+        string toastKey = mode switch
+        {
+            TranslationEngineMode.Smart => "toast_mode_smart",
+            TranslationEngineMode.XaiGrok => "toast_mode_grok",
+            _ => "toast_mode_turbo"
+        };
+        _toast?.ShowMessage(UiStrings.Get(_config.UiLanguage, toastKey));
     }
 
     private void ApplyHotkeys(bool showToastOnFailure)

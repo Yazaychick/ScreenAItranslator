@@ -162,7 +162,7 @@ public sealed class SmartContextService
         AppConfig config,
         TranslationService translator)
     {
-        if (string.IsNullOrWhiteSpace(config.GeminiApiKey)) return;
+        if (!config.HasActiveVisionKey) return;
         if (_visualSummaryByApp.ContainsKey(info.AppKey)) return;
         if (!_summaryInFlight.TryAdd(info.AppKey, 1)) return;
 

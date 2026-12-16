@@ -1,0 +1,30 @@
+# Build outputs
+bin/
+obj/
+Ready/
+GitHubRelease/
+Release/
+*.zip
+*.7z
+
+# Private user config & API keys (NEVER commit!)
+config.json
+**/config.json
+.env
+.env.*
+*.secret
+
+# Logs & temp files
+*.log
+selftest.log
+*.tmp
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.pdb

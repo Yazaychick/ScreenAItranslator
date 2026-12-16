@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using System.Windows.Input;
 
 namespace ScreenTranslator.Models;
@@ -55,8 +56,9 @@ public sealed class HotkeyBinding
 
 public enum TranslationEngineMode
 {
-    Turbo = 0,  // Максимальная скорость (Google Translate; авто-фоллбек на Gemini Vision если OCR не нашёл текст)
-    Smart = 1   // Умный перевод (Google Gemini API + Vision для скриншотов)
+    Turbo = 0,   // Максимальная скорость (Google Translate; авто-фоллбек на Vision если OCR не нашёл текст)
+    Smart = 1,   // Умный перевод (Google Gemini API + Vision для скриншотов)
+    XaiGrok = 2  // xAI Grok (OpenAI-compatible text + multimodal vision via api.x.ai)
 }
 
 public enum OverlayBackgroundMode
@@ -70,7 +72,29 @@ public sealed class AppConfig
 {
     public string GeminiApiKey { get; set; } = string.Empty;
     public string GeminiModel { get; set; } = "gemini-3.5-flash-lite";
+
+    [JsonPropertyName("xai_api_key")]
+    public string XaiApiKey { get; set; } = string.Empty;
+
+    [JsonPropertyName("xai_model")]
+    public string XaiModel { get; set; } = "grok-4.20-non-reasoning";
+
     public TranslationEngineMode EngineMode { get; set; } = TranslationEngineMode.Turbo;
+
+    [JsonIgnore]
+    public bool IsAiMode => EngineMode is TranslationEngineMode.Smart or TranslationEngineMode.XaiGrok;
+
+    public string GetEffectiveXaiApiKey() =>
+        !string.IsNullOrWhiteSpace(XaiApiKey)
+            ? XaiApiKey.Trim()
+            : (Environment.GetEnvironmentVariable("XAI_API_KEY")?.Trim() ?? string.Empty);
+
+    [JsonIgnore]
+    public bool HasActiveVisionKey => EngineMode switch
+    {
+        TranslationEngineMode.XaiGrok => !string.IsNullOrWhiteSpace(GetEffectiveXaiApiKey()),
+        _ => !string.IsNullOrWhiteSpace(GeminiApiKey)
+    };
 
     // Язык интерфейса приложения (ru, en, uk, de, es, zh)
     public string UiLanguage { get; set; } = "ru";
@@ -141,6 +165,15 @@ public static class LanguageCatalog
         ("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite (основная)"),
         ("gemini-3.1-flash-lite", "Gemini 3.1 Flash-Lite (резерв)"),
         ("gemini-4-hydrogen", "Gemini 4 Hydrogen (лимит 20/день)")
+    ];
+
+    public static readonly (string Id, string Label)[] XaiModels =
+    [
+        ("grok-4.20-non-reasoning", "Grok 4.20 Fast (основная, текст + Vision)"),
+        ("grok-4.7", "Grok 4.7 (флагман 2026, текст + Vision)"),
+        ("grok-4.6", "Grok 4.6 (универсальная, текст + Vision)"),
+        ("grok-4.20-reasoning", "Grok 4.20 Reasoning (сложный контекст)"),
+        ("grok-4-1-fast-non-reasoning", "Grok 4.1 Fast (лёгкий резерв)")
     ];
 
     public static string GetEnglishName(string code) => code switch

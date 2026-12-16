@@ -290,6 +290,12 @@
     border-color: rgba(216, 180, 254, 0.4);
     box-shadow: 0 0 14px rgba(192, 132, 252, 0.20);
   }
+  .mode-live-pill.grok {
+    color: #e0f2fe;
+    background-image: linear-gradient(120deg, rgba(226, 232, 240, 0.22), rgba(129, 140, 248, 0.28), rgba(56, 189, 248, 0.24));
+    border-color: rgba(186, 230, 253, 0.48);
+    box-shadow: 0 0 14px rgba(148, 163, 255, 0.22);
+  }
 
   .close-btn {
     width: 30px;
@@ -454,7 +460,7 @@
   /* === КАРТОЧКИ РЕЖИМА ПЕРЕВОДА (ПЕРЕЛИВАЮТСЯ ПО СОСТОЯНИЮ ВКЛ/ВЫКЛ!) === */
   .mode-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
   }
 
@@ -519,6 +525,19 @@
     box-shadow: 0 8px 24px rgba(168, 85, 247, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
 
+  /* ВКЛ: xAI Grok — холодный платиново-индиговый перламутр */
+  .mode-card.active.grok {
+    color: #ffffff;
+    background: linear-gradient(130deg,
+      rgba(226, 232, 240, 0.24) 0%,
+      rgba(99, 102, 241, 0.32) 48%,
+      rgba(56, 189, 248, 0.28) 100%);
+    background-size: 240% 240%;
+    animation: pearlGradientFlow 5.5s ease infinite;
+    border-color: rgba(203, 213, 255, 0.62);
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  }
+
   .mode-card-head {
     display: flex;
     align-items: center;
@@ -546,6 +565,10 @@
   .mode-card.active.smart .state-dot {
     background: #f0abfc;
     box-shadow: 0 0 10px #c084fc, 0 0 18px rgba(192, 132, 252, 0.7);
+  }
+  .mode-card.active.grok .state-dot {
+    background: #e0f2fe;
+    box-shadow: 0 0 10px #a5b4fc, 0 0 18px rgba(129, 140, 248, 0.75);
   }
   .mode-card-desc {
     font-size: 11.5px;
@@ -1046,10 +1069,17 @@
             </button>
             <button class="mode-card smart ripple-host" id="modeSmartBtn">
               <div class="mode-card-head">
-                <span class="mode-card-title" data-i18n="smartTitle">✦ Умный (ИИ)</span>
+                <span class="mode-card-title" data-i18n="smartTitle">✦ Gemini AI</span>
                 <span class="state-dot"></span>
               </div>
               <div class="mode-card-desc" data-i18n="smartDesc">Понимает контекст игры, диалог и живой сленг.</div>
+            </button>
+            <button class="mode-card grok ripple-host" id="modeGrokBtn">
+              <div class="mode-card-head">
+                <span class="mode-card-title" data-i18n="grokTitle">𝕏 xAI Grok</span>
+                <span class="state-dot"></span>
+              </div>
+              <div class="mode-card-desc" data-i18n="grokDesc">Быстрый текст + Vision OCR через api.x.ai.</div>
             </button>
           </div>
         </div>
@@ -1135,6 +1165,23 @@
       <!-- ВКЛАДКА 3: ИИ И КЛЮЧ -->
       <div class="tab-panel" data-panel="2">
         <div class="glass-card">
+          <div class="card-label" data-i18n="lblXaiKey">xAI Grok API ключ (api.x.ai)</div>
+          <div class="input-row">
+            <input type="password" class="pearl-input" id="xaiApiKeyInput" placeholder="xai-..." autocomplete="off" spellcheck="false" />
+            <button class="icon-btn ripple-host" id="toggleXaiKeyBtn" title="Показать / скрыть ключ">
+              <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+                <path d="M1 6C3 2.5 5.5 1 8 1C10.5 1 13 2.5 15 6C13 9.5 10.5 11 8 11C5.5 11 3 9.5 1 6Z" stroke="currentColor" stroke-width="1.35"/>
+                <circle cx="8" cy="6" r="2" stroke="currentColor" stroke-width="1.35"/>
+              </svg>
+            </button>
+            <button class="btn-ghost ripple-host" id="testXaiKeyBtn" data-i18n="btnTest">Тест</button>
+          </div>
+          <div class="api-status" id="xaiApiStatus"></div>
+          <div class="field-label" style="margin-top:10px;" data-i18n="lblXaiModel">Модель xAI Grok</div>
+          <div class="p-select" id="xaiModelSelect"></div>
+        </div>
+
+        <div class="glass-card">
           <div class="card-label" data-i18n="lblApiKey">Google AI Studio ключ</div>
           <div class="input-row">
             <input type="password" class="pearl-input" id="apiKeyInput" placeholder="Вставьте ключ Google API..." autocomplete="off" spellcheck="false" />
@@ -1147,10 +1194,7 @@
             <button class="btn-ghost ripple-host" id="testKeyBtn" data-i18n="btnTest">Тест</button>
           </div>
           <div class="api-status" id="apiStatus"></div>
-        </div>
-
-        <div class="glass-card">
-          <div class="card-label" data-i18n="lblModel">Модель Gemini</div>
+          <div class="field-label" style="margin-top:10px;" data-i18n="lblModel">Модель Gemini</div>
           <div class="p-select" id="modelSelect"></div>
         </div>
 
@@ -1236,14 +1280,16 @@
     ru: {
       tabMain: 'Основное', tabLook: 'Вид', tabAi: 'ИИ и ключ',
       lblEngine: 'Режим перевода', turboTitle: '⚡ Турбо', turboDesc: 'Мгновенно (~0.2 сек), без лимитов и без ключа.',
-      smartTitle: '✦ Умный (ИИ)', smartDesc: 'Понимает контекст игры, диалог и живой сленг.',
-      pillTurbo: '⚡ Турбо', pillSmart: '✦ Умный ИИ',
+      smartTitle: '✦ Gemini AI', smartDesc: 'Понимает контекст игры, диалог и живой сленг.',
+      grokTitle: '𝕏 xAI Grok', grokDesc: 'Быстрый текст + Vision OCR через api.x.ai.',
+      pillTurbo: '⚡ Турбо', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: 'Языки', lblUiLang: 'Язык интерфейса', lblScreenLang: 'Перевод экрана →', lblChatLang: 'Мой текст в чате →',
       lblHotkeys: 'Горячие клавиши', lblHotkeyHint: 'нажми, чтобы сменить',
       lblHkScreen: 'Перевод экрана', lblHkChat: 'Перевод чата', lblHkCopy: 'Копир. текст', pressKey: 'Нажмите...',
       lblBgMode: 'Фон перевода', bgSmart: 'Умный ластик', bgGlass: 'Стекло', bgClear: 'Только буквы',
       lblFontSize: 'Размер шрифта перевода', fontAuto: 'Авто (единый)', fontFixed: 'Фикс',
       lblSystem: 'Система', autostartTitle: 'Запускать вместе с Windows', autostartSub: 'Тихий запуск в трее при включении ПК (~80 МБ ОЗУ)',
+      lblXaiKey: 'xAI Grok API ключ (console.x.ai)', xaiApiPlaceholder: 'Вставьте ключ xAI (xai-...) или задайте XAI_API_KEY', checkingXai: 'Проверяю связь с xAI API...', lblXaiModel: 'Модель xAI Grok',
       lblApiKey: 'Google AI Studio ключ', apiPlaceholder: 'Вставьте ключ Google API...', btnTest: 'Тест', checking: 'Проверяю связь с Google API...',
       lblModel: 'Модель Gemini', lblCustomRule: 'Доп. правило для ИИ (необязательно)',
       rulePlaceholder: 'Например: переводи в стиле киберпанка, без лишней вежливости',
@@ -1252,14 +1298,16 @@
     en: {
       tabMain: 'General', tabLook: 'Display', tabAi: 'AI & API Key',
       lblEngine: 'Translation engine', turboTitle: '⚡ Turbo', turboDesc: 'Instant (~0.2s), unlimited and no API key required.',
-      smartTitle: '✦ Smart (AI)', smartDesc: 'Understands game context, dialogue memory and slang.',
-      pillTurbo: '⚡ Turbo', pillSmart: '✦ Smart AI',
+      smartTitle: '✦ Gemini AI', smartDesc: 'Understands game context, dialogue memory and slang.',
+      grokTitle: '𝕏 xAI Grok', grokDesc: 'Fast multimodal text & Vision OCR via api.x.ai.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: 'Languages', lblUiLang: 'Interface language', lblScreenLang: 'Screen target →', lblChatLang: 'My chat target →',
       lblHotkeys: 'Hotkeys', lblHotkeyHint: 'click to rebind',
       lblHkScreen: 'Translate screen', lblHkChat: 'Translate chat', lblHkCopy: 'Copy text', pressKey: 'Press key...',
       lblBgMode: 'Overlay background', bgSmart: 'Smart eraser', bgGlass: 'Frosted glass', bgClear: 'Text only',
       lblFontSize: 'Overlay font size', fontAuto: 'Auto (uniform)', fontFixed: 'Fixed',
       lblSystem: 'System', autostartTitle: 'Launch with Windows', autostartSub: 'Quiet tray startup on boot (~80 MB RAM)',
+      lblXaiKey: 'xAI Grok API Key (console.x.ai)', xaiApiPlaceholder: 'Paste xAI key (xai-...) or use XAI_API_KEY env var', checkingXai: 'Testing xAI API connection...', lblXaiModel: 'xAI Grok Model',
       lblApiKey: 'Google AI Studio API Key', apiPlaceholder: 'Paste your Google API key...', btnTest: 'Test', checking: 'Testing Google API connection...',
       lblModel: 'Gemini Model', lblCustomRule: 'Custom AI instruction (optional)',
       rulePlaceholder: 'Example: keep gaming slang natural, concise UI labels',
@@ -1268,14 +1316,16 @@
     uk: {
       tabMain: 'Основне', tabLook: 'Вигляд', tabAi: 'ШІ та ключ',
       lblEngine: 'Режим перекладу', turboTitle: '⚡ Турбо', turboDesc: 'Миттєво (~0.2 сек), без лімітів і без ключа.',
-      smartTitle: '✦ Розумний (ШІ)', smartDesc: 'Розуміє контекст гри, діалог та живий сленг.',
-      pillTurbo: '⚡ Турбо', pillSmart: '✦ Розумний ШІ',
+      smartTitle: '✦ Gemini AI', smartDesc: 'Розуміє контекст гри, діалог та живий сленг.',
+      grokTitle: '𝕏 xAI Grok', grokDesc: 'Швидкий текст + Vision OCR через api.x.ai.',
+      pillTurbo: '⚡ Турбо', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: 'Мови', lblUiLang: 'Мова інтерфейсу', lblScreenLang: 'Переклад екрана →', lblChatLang: 'Мій текст у чаті →',
       lblHotkeys: 'Гарячі клавіші', lblHotkeyHint: 'натисни, щоб змінити',
       lblHkScreen: 'Переклад екрана', lblHkChat: 'Переклад чату', lblHkCopy: 'Копіюв. текст', pressKey: 'Натисніть...',
       lblBgMode: 'Фон перекладу', bgSmart: 'Розумний ластик', bgGlass: 'Скло', bgClear: 'Лише літери',
       lblFontSize: 'Розмір шрифту перекладу', fontAuto: 'Авто (єдиний)', fontFixed: 'Фікс',
       lblSystem: 'Система', autostartTitle: 'Запускати разом з Windows', autostartSub: 'Тихий запуск у треї при ввімкненні ПК (~80 МБ ОЗП)',
+      lblXaiKey: 'Ключ xAI Grok API (console.x.ai)', xaiApiPlaceholder: 'Вставте ключ xAI (xai-...) або XAI_API_KEY', checkingXai: 'Перевіряю зв’язок з xAI API...', lblXaiModel: 'Модель xAI Grok',
       lblApiKey: 'Ключ Google AI Studio', apiPlaceholder: 'Вставте ключ Google API...', btnTest: 'Тест', checking: 'Перевіряю зв’язок з Google API...',
       lblModel: 'Модель Gemini', lblCustomRule: 'Дод. правило для ШІ (необов’язково)',
       rulePlaceholder: 'Наприклад: перекладай ігровий сленг природно',
@@ -1284,14 +1334,16 @@
     de: {
       tabMain: 'Allgemein', tabLook: 'Ansicht', tabAi: 'KI & Schlüssel',
       lblEngine: 'Übersetzungsmodus', turboTitle: '⚡ Turbo', turboDesc: 'Sofort (~0,2 s), ohne Limits und ohne API-Key.',
-      smartTitle: '✦ Smart (KI)', smartDesc: 'Versteht Spielkontext, Dialoge und Slang.',
-      pillTurbo: '⚡ Turbo', pillSmart: '✦ Smart KI',
+      smartTitle: '✦ Gemini AI', smartDesc: 'Versteht Spielkontext, Dialoge und Slang.',
+      grokTitle: '𝕏 xAI Grok', grokDesc: 'Schneller Text- & Vision-OCR über api.x.ai.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: 'Sprachen', lblUiLang: 'Oberflächensprache', lblScreenLang: 'Bildschirm →', lblChatLang: 'Mein Chat →',
       lblHotkeys: 'Tastenkürzel', lblHotkeyHint: 'klicken zum Ändern',
       lblHkScreen: 'Bildschirm', lblHkChat: 'Chat', lblHkCopy: 'Text kopieren', pressKey: 'Taste drücken...',
       lblBgMode: 'Hintergrund', bgSmart: 'Smart-Radierer', bgGlass: 'Milchglas', bgClear: 'Nur Text',
       lblFontSize: 'Schriftgröße', fontAuto: 'Auto (einheitlich)', fontFixed: 'Fest',
       lblSystem: 'System', autostartTitle: 'Mit Windows starten', autostartSub: 'Leiser Start im Infobereich (~80 MB RAM)',
+      lblXaiKey: 'xAI Grok API-Schlüssel (console.x.ai)', xaiApiPlaceholder: 'xAI API-Key einfügen (xai-...)', checkingXai: 'Prüfe xAI API-Verbindung...', lblXaiModel: 'xAI Grok Modell',
       lblApiKey: 'Google AI Studio Schlüssel', apiPlaceholder: 'Google API-Key einfügen...', btnTest: 'Test', checking: 'Verbindung wird geprüft...',
       lblModel: 'Gemini-Modell', lblCustomRule: 'Zusatzregel für KI (optional)',
       rulePlaceholder: 'Z. B.: Gaming-Slang natürlich übersetzen',
@@ -1300,14 +1352,16 @@
     es: {
       tabMain: 'General', tabLook: 'Vista', tabAi: 'IA y Clave',
       lblEngine: 'Modo de traducción', turboTitle: '⚡ Turbo', turboDesc: 'Instantáneo (~0.2 s), sin límites ni clave.',
-      smartTitle: '✦ Inteligente (IA)', smartDesc: 'Entiende el contexto del juego y los diálogos.',
-      pillTurbo: '⚡ Turbo', pillSmart: '✦ IA Smart',
+      smartTitle: '✦ Gemini AI', smartDesc: 'Entiende el contexto del juego y los diálogos.',
+      grokTitle: '𝕏 xAI Grok', grokDesc: 'Texto rápido + Vision OCR vía api.x.ai.',
+      pillTurbo: '⚡ Turbo', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: 'Idiomas', lblUiLang: 'Idioma de interfaz', lblScreenLang: 'Pantalla →', lblChatLang: 'Mi chat →',
       lblHotkeys: 'Atajos', lblHotkeyHint: 'clic para cambiar',
       lblHkScreen: 'Traducir pantalla', lblHkChat: 'Traducir chat', lblHkCopy: 'Copiar texto', pressKey: 'Pulsa tecla...',
       lblBgMode: 'Fondo de traducción', bgSmart: 'Borrador smart', bgGlass: 'Cristal', bgClear: 'Solo texto',
       lblFontSize: 'Tamaño de fuente', fontAuto: 'Auto (uniforme)', fontFixed: 'Fijo',
       lblSystem: 'Sistema', autostartTitle: 'Iniciar con Windows', autostartSub: 'Inicio silencioso en la bandeja (~80 MB RAM)',
+      lblXaiKey: 'Clave xAI Grok API (console.x.ai)', xaiApiPlaceholder: 'Pega tu clave xAI (xai-...)', checkingXai: 'Comprobando conexión xAI...', lblXaiModel: 'Modelo xAI Grok',
       lblApiKey: 'Clave de Google AI Studio', apiPlaceholder: 'Pega tu clave de Google API...', btnTest: 'Probar', checking: 'Comprobando conexión...',
       lblModel: 'Modelo Gemini', lblCustomRule: 'Regla extra para IA (opcional)',
       rulePlaceholder: 'Ejemplo: mantén jerga gamer natural',
@@ -1316,14 +1370,16 @@
     zh: {
       tabMain: '常规', tabLook: '外观', tabAi: 'AI 与密钥',
       lblEngine: '翻译引擎', turboTitle: '⚡ 极速模式', turboDesc: '极速响应（约 0.2 秒），无限额无需密钥。',
-      smartTitle: '✦ 智能 AI', smartDesc: '理解游戏语境、对话记忆与地道俚语。',
-      pillTurbo: '⚡ 极速', pillSmart: '✦ 智能 AI',
+      smartTitle: '✦ Gemini AI', smartDesc: '理解游戏语境、对话记忆与地道俚语。',
+      grokTitle: '𝕏 xAI Grok', grokDesc: '通过 api.x.ai 实现高速文本与视觉翻译。',
+      pillTurbo: '⚡ 极速', pillSmart: '✦ Gemini AI', pillGrok: '𝕏 xAI Grok',
       lblLangs: '语言设置', lblUiLang: '界面语言', lblScreenLang: '屏幕翻译为 →', lblChatLang: '聊天输入翻译为 →',
       lblHotkeys: '快捷键', lblHotkeyHint: '点击重新绑定',
       lblHkScreen: '屏幕翻译', lblHkChat: '聊天翻译', lblHkCopy: '复制文字', pressKey: '请按键...',
       lblBgMode: '背景模式', bgSmart: '智能擦除', bgGlass: '毛玻璃', bgClear: '纯文字',
       lblFontSize: '翻译字体大小', fontAuto: '自动（统一）', fontFixed: '固定',
       lblSystem: '系统', autostartTitle: '随 Windows 启动', autostartSub: '开机静默运行于托盘（约 80 MB 内存）',
+      lblXaiKey: 'xAI Grok API 密钥 (console.x.ai)', xaiApiPlaceholder: '粘贴 xAI 密钥 (xai-...)', checkingXai: '正在测试 xAI 连接...', lblXaiModel: 'xAI Grok 模型',
       lblApiKey: 'Google AI Studio 密钥', apiPlaceholder: '粘贴 Google API 密钥...', btnTest: '测试', checking: '正在测试连接...',
       lblModel: 'Gemini 模型', lblCustomRule: 'AI 附加指令（可选）',
       rulePlaceholder: '例如：保持游戏术语自然简洁',
@@ -1341,6 +1397,7 @@
       el.textContent = tr(el.dataset.i18n);
     });
     apiKeyInput.placeholder = tr('apiPlaceholder');
+    xaiApiKeyInput.placeholder = tr('xaiApiPlaceholder');
     customContextInput.placeholder = tr('rulePlaceholder');
     updateEngineModeUi();
     refreshHotkeyLabels();
@@ -1468,26 +1525,33 @@
     fontSize: 14,
     geminiApiKey: '',
     geminiModel: 'gemini-3.5-flash-lite',
+    xaiApiKey: '',
+    xaiModel: 'grok-4.20-non-reasoning',
     customContextInstruction: '',
     startWithWindows: false
   };
 
-  let uiLangCtrl, screenLangCtrl, chatLangCtrl, fontSizeCtrl, modelCtrl;
+  let uiLangCtrl, screenLangCtrl, chatLangCtrl, fontSizeCtrl, modelCtrl, xaiModelCtrl;
 
-  // === РЕЖИМ ПЕРЕВОДА (ТУРБО / УМНЫЙ) ===
+  // === РЕЖИМ ПЕРЕВОДА (ТУРБО / GEMINI / XAI GROK) ===
   const modeTurboBtn = document.getElementById('modeTurboBtn');
   const modeSmartBtn = document.getElementById('modeSmartBtn');
+  const modeGrokBtn = document.getElementById('modeGrokBtn');
   const headerModePill = document.getElementById('headerModePill');
 
   function updateEngineModeUi() {
-    const isSmart = state.engineMode === 1;
-    modeTurboBtn.classList.toggle('active', !isSmart);
-    modeSmartBtn.classList.toggle('active', isSmart);
-    headerModePill.className = 'mode-live-pill ' + (isSmart ? 'smart' : 'turbo');
-    headerModePill.textContent = isSmart ? tr('pillSmart') : tr('pillTurbo');
+    const mode = Number(state.engineMode) || 0;
+    modeTurboBtn.classList.toggle('active', mode === 0);
+    modeSmartBtn.classList.toggle('active', mode === 1);
+    modeGrokBtn.classList.toggle('active', mode === 2);
+    const cls = mode === 2 ? 'grok' : (mode === 1 ? 'smart' : 'turbo');
+    const txt = mode === 2 ? tr('pillGrok') : (mode === 1 ? tr('pillSmart') : tr('pillTurbo'));
+    headerModePill.className = 'mode-live-pill ' + cls;
+    headerModePill.textContent = txt;
   }
   modeTurboBtn.addEventListener('click', () => { state.engineMode = 0; updateEngineModeUi(); });
   modeSmartBtn.addEventListener('click', () => { state.engineMode = 1; updateEngineModeUi(); });
+  modeGrokBtn.addEventListener('click', () => { state.engineMode = 2; updateEngineModeUi(); });
 
   // === ФОН ПЕРЕВОДА (УМНЫЙ ЛАСТИК / СТЕКЛО / ТОЛЬКО БУКВЫ) ===
   const bgModeThumb = document.getElementById('bgModeThumb');
@@ -1623,15 +1687,23 @@
     setTimeout(() => btn.classList.remove('saved-flash'), 650);
   });
 
-  // === КЛЮЧ API И ТЕСТ ===
+  // === КЛЮЧИ API И ТЕСТ (GEMINI + XAI GROK) ===
   const apiKeyInput = document.getElementById('apiKeyInput');
   const toggleKeyBtn = document.getElementById('toggleKeyBtn');
   const testKeyBtn = document.getElementById('testKeyBtn');
   const apiStatus = document.getElementById('apiStatus');
+  const xaiApiKeyInput = document.getElementById('xaiApiKeyInput');
+  const toggleXaiKeyBtn = document.getElementById('toggleXaiKeyBtn');
+  const testXaiKeyBtn = document.getElementById('testXaiKeyBtn');
+  const xaiApiStatus = document.getElementById('xaiApiStatus');
   const customContextInput = document.getElementById('customContextInput');
 
   toggleKeyBtn.addEventListener('click', () => {
     apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password';
+  });
+
+  toggleXaiKeyBtn.addEventListener('click', () => {
+    xaiApiKeyInput.type = xaiApiKeyInput.type === 'password' ? 'text' : 'password';
   });
 
   testKeyBtn.addEventListener('click', () => {
@@ -1639,6 +1711,13 @@
     apiStatus.className = 'api-status';
     apiStatus.innerHTML = `<span class="spinner"></span><span>${tr('checking')}</span>`;
     send({ type: 'testKey', apiKey: apiKeyInput.value.trim(), model: state.geminiModel });
+  });
+
+  testXaiKeyBtn.addEventListener('click', () => {
+    testXaiKeyBtn.disabled = true;
+    xaiApiStatus.className = 'api-status';
+    xaiApiStatus.innerHTML = `<span class="spinner"></span><span>${tr('checkingXai')}</span>`;
+    send({ type: 'testXaiKey', apiKey: xaiApiKeyInput.value.trim(), model: state.xaiModel || 'grok-4.20-non-reasoning' });
   });
 
   // === ЗАКРЫТИЕ И СОХРАНЕНИЕ ===
@@ -1656,6 +1735,7 @@
     saveBtn.textContent = tr('btnSaved');
 
     state.geminiApiKey = apiKeyInput.value.trim();
+    state.xaiApiKey = xaiApiKeyInput.value.trim();
     state.customContextInstruction = customContextInput.value.trim();
 
     setTimeout(() => {
@@ -1671,6 +1751,10 @@
     const uiLangItems = (data.uiLanguages || [{ code: 'ru', name: 'Русский' }, { code: 'en', name: 'English' }]).map(l => ({ value: l.code, label: l.name }));
     const langItems = (data.languages || []).map(l => ({ value: l.code, label: l.name }));
     const modelItems = (data.models || []).map(m => ({ value: m.id, label: m.label }));
+    const xaiModelItems = (data.xaiModels || []).map(m => ({ value: m.id, label: m.label }));
+    if (state.xaiModel && !xaiModelItems.some(x => x.value === state.xaiModel)) {
+      xaiModelItems.unshift({ value: state.xaiModel, label: state.xaiModel });
+    }
     const sizeItems = [12, 13, 14, 15, 16, 18, 20].map(s => ({ value: s, label: s + ' px' }));
 
     uiLangCtrl     = createSelect('uiLangSelect',     uiLangItems, state.uiLanguage || 'ru', v => { state.uiLanguage = v; applyUiLanguage(); });
@@ -1678,8 +1762,10 @@
     chatLangCtrl   = createSelect('chatLangSelect',   langItems, state.chatTargetLang,   v => { state.chatTargetLang = v; });
     fontSizeCtrl   = createSelect('fontSizeSelect',   sizeItems, Math.round(state.fontSize), v => { state.fontSize = Number(v); });
     modelCtrl      = createSelect('modelSelect',      modelItems, state.geminiModel,     v => { state.geminiModel = v; });
+    xaiModelCtrl   = createSelect('xaiModelSelect',   xaiModelItems, state.xaiModel || 'grok-4.20-non-reasoning', v => { state.xaiModel = v; });
 
     apiKeyInput.value = state.geminiApiKey || '';
+    xaiApiKeyInput.value = state.xaiApiKey || '';
     customContextInput.value = state.customContextInstruction || '';
 
     applyUiLanguage();
@@ -1699,6 +1785,10 @@
         testKeyBtn.disabled = false;
         apiStatus.className = 'api-status ' + (msg.ok ? 'ok' : 'err');
         apiStatus.textContent = (msg.ok ? '✓ ' : '✕ ') + msg.message;
+      } else if (msg.type === 'testXaiResult') {
+        testXaiKeyBtn.disabled = false;
+        xaiApiStatus.className = 'api-status ' + (msg.ok ? 'ok' : 'err');
+        xaiApiStatus.textContent = (msg.ok ? '✓ ' : '✕ ') + msg.message;
       } else if (msg.type === 'windowState') {
         updateMaximizeIcon(!!msg.maximized);
       } else if (msg.type === 'switchTab') {

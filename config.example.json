@@ -1,8 +1,10 @@
 {
   "GeminiApiKey": "",
   "GeminiModel": "gemini-3.5-flash-lite",
-  "EngineMode": 0,
-  "UiLanguage": "ru",
+  "xai_api_key": "",
+  "xai_model": "grok-4.20-non-reasoning",
+  "EngineMode": 2,
+  "UiLanguage": "en",
   "ScreenSourceLang": "auto",
   "ScreenTargetLang": "ru",
   "ChatTargetLang": "en",

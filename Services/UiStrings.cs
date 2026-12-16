@@ -65,6 +65,13 @@ public static class UiStrings
         ("zh", "tray_mode_smart") => "模式：✦ 智能（Gemini AI）",
         (_, "tray_mode_smart") => "Режим: ✦ Умный (Gemini ИИ)",
 
+        ("en", "tray_mode_grok") => "Mode: 𝕏 xAI Grok (Vision + Text)",
+        ("uk", "tray_mode_grok") => "Режим: 𝕏 xAI Grok (Зір + Текст)",
+        ("de", "tray_mode_grok") => "Modus: 𝕏 xAI Grok (Vision + Text)",
+        ("es", "tray_mode_grok") => "Modo: 𝕏 xAI Grok (Visión + Texto)",
+        ("zh", "tray_mode_grok") => "模式：𝕏 xAI Grok（视觉 + 文本）",
+        (_, "tray_mode_grok") => "Режим: 𝕏 xAI Grok (ИИ + Vision)",
+
         ("en", "tray_settings") => "Settings...",
         ("uk", "tray_settings") => "Налаштування...",
         ("de", "tray_settings") => "Einstellungen...",
@@ -121,6 +128,13 @@ public static class UiStrings
         ("es", "toast_mode_smart") => "Modo: ✦ Inteligente (Gemini)",
         ("zh", "toast_mode_smart") => "模式：✦ 智能 (Gemini)",
         (_, "toast_mode_smart") => "Режим: ✦ Умный (Gemini)",
+
+        ("en", "toast_mode_grok") => "Mode: 𝕏 xAI Grok",
+        ("uk", "toast_mode_grok") => "Режим: 𝕏 xAI Grok",
+        ("de", "toast_mode_grok") => "Modus: 𝕏 xAI Grok",
+        ("es", "toast_mode_grok") => "Modo: 𝕏 xAI Grok",
+        ("zh", "toast_mode_grok") => "模式：𝕏 xAI Grok",
+        (_, "toast_mode_grok") => "Режим: 𝕏 xAI Grok",
 
         // Рамка выделения
         ("en", "select_translate") => "Select area to translate",
